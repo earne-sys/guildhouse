@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# The Guildhouse
+.env
+.local-db/
+test-results/
+screenshots/
