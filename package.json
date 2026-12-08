@@ -1,22 +1,51 @@
 {
   "name": "guildhouse",
-  "version": "1.0.0",
-  "main": "index.ts",
+  "version": "0.1.0",
+  "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/cormorant-garamond": "^0.4.1",
+    "@expo/vector-icons": "^15.0.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/react-query": "^5.108.6",
     "expo": "~58.1.1",
+    "expo-constants": "~58.0.16",
+    "expo-font": "~58.0.12",
+    "expo-linking": "~58.0.17",
+    "expo-localization": "~58.0.5",
+    "expo-router": "~58.0.34",
+    "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
+    "i18next": "^27.2.11",
     "react": "19.3.0",
-    "react-native": "0.88.1"
+    "react-dom": "19.3.0",
+    "react-i18next": "^18.0.3",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "~0.21.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
+    "@types/node": "^26.6.11",
     "@types/react": "~19.3.0",
-    "typescript": "~6.0.3"
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "local": "tsx local-backend/server.ts",
+    "content": "tsx scripts/build-content.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run content -- --check && npm run typecheck && npm test"
   },
-  "private": true
+  "private": true,
+  "description": "The Guildhouse — App 0.1 Prototype: character creation, professions, gathering, smithing and inventory."
 }
