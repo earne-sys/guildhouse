@@ -21,6 +21,7 @@ import { XP_TABLE } from './xp';
 export * from './types';
 export { XP_TABLE, levelForXp, XP_CURVE } from './xp';
 export { CONTENT_VERSION } from './version';
+export { CONFIG } from './config';
 
 export const CONTENT = {
   regions: REGIONS,
