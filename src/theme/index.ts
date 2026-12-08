@@ -1,37 +1,44 @@
 /**
- * Visual language from GDD ch. 28: textured timber, aged parchment, restrained
- * antique gold, forest greens, iron greys, candlelit interiors.
- * The six base colours are the GDD's sample palette.
+ * Theme: "Antique Gold", chosen by Burak on 8 December 2026. Warm charcoal
+ * surfaces, parchment text and restrained antique gold, in the spirit of
+ * GDD ch. 28 (aged parchment, antique gold, candlelit interiors).
+ *
+ * The seven base colours below are the chosen palette. Everything else is
+ * derived from them; screens use `colors`, never hex values of their own.
  */
 import type { Rarity } from '@/content';
 
 export const palette = {
-  forest: '#19231D',
-  moss: '#303E31',
-  gold: '#B49A60',
-  parchment: '#DDCFAD',
-  oak: '#51362A',
-  iron: '#32383C',
+  background: '#1C1B17',
+  surface: '#27251F',
+  primary: '#C7AB6E',
+  text: '#E5DFD0',
+  mutedText: '#AAA69B',
+  border: '#3B3830',
 } as const;
 
 export const colors = {
-  background: palette.forest,
-  backgroundDeep: '#121A15',
-  surface: '#243026',
-  surfaceRaised: palette.moss,
-  border: '#3E4D3F',
-  gold: palette.gold,
-  goldBright: '#D8BE7E',
-  text: palette.parchment,
-  textMuted: '#A99F86',
-  textFaint: '#7D7764',
-  onGold: '#1B1710',
-  oak: palette.oak,
-  iron: palette.iron,
+  background: palette.background,
+  /** Inset areas: inputs, progress tracks, rows inside a panel, the tab bar. */
+  backgroundDeep: '#151410',
+  surface: palette.surface,
+  /** Highlighted panels sit one step above the normal surface. */
+  surfaceRaised: '#312F28',
+  border: palette.border,
+  gold: palette.primary,
+  /** Headings and numbers: the primary gold, lifted for large text on dark. */
+  goldBright: '#D9C08A',
+  text: palette.text,
+  textMuted: palette.mutedText,
+  /** Placeholders only. */
+  textFaint: '#7A766C',
+  /** Text on gold buttons. */
+  onGold: palette.background,
   success: '#9CC48A',
   danger: '#D98A78',
+  dangerBg: '#3A2724',
   ember: '#D08D57',
-  locked: '#6F6A5C',
+  locked: '#6E6A60',
 } as const;
 
 /** Rarity colours never carry meaning alone: the rarity name is always shown too. */

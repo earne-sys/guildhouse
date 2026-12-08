@@ -26,6 +26,8 @@ Also read AGENTS.md (Expo's own guidance: SDK 58, check versioned docs before us
 - **Content is the single source of truth** (src/content). After changing it: `npm run content`.
   English text for every content id lives in src/i18n/en.json; tests enforce it.
 - **Text by id**: the server never sends display text. All UI strings go through `t()`.
+- **Theme**: "Antique Gold", chosen by Burak (src/theme/index.ts). Screens use `colors`,
+  `type` and the shared components; no hex values in screens.
 
 ## Working here
 

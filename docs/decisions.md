@@ -34,6 +34,7 @@ changes; GDD 0.3 ("Detailed gameplay rules and economic balancing") is where the
 | Starting kit | 25 coins, worn axe, pickaxe, rod and sickle |
 | Contracts | 3 open at a time; set aside after 2 hours; reward ≈ 1.5× the items' value |
 | Region | The Greenlands, village of Eldenford (new name for the GDD's starter region) |
+| Visual theme | "Antique Gold" (chosen 8 Dec 2026): background #1C1B17, surface #27251F, primary #C7AB6E, text #E5DFD0, muted text #AAA69B, border #3B3830. Replaces the GDD's sample forest palette (ch. 28); `src/theme/index.ts` |
 
 ## Questions this raised for the GDD
 
