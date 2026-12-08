@@ -50,56 +50,186 @@
       "title": "The Frontier",
       "version": "App 0.5",
       "body": "The map of Eldervale: territories, roads, neutral crossroads and the frontier beyond the Southern Mountains."
-    }
+    },
+    "note": "Locked in this prototype. Everything you do now is recorded and will count when it opens."
   },
   "skills": {
-    "woodcutting": { "name": "Woodcutting", "desc": "Fell trees for timber. Every settlement starts with wood." },
-    "mining": { "name": "Mining", "desc": "Dig stone, ore and coal from the hills." },
-    "fishing": { "name": "Fishing", "desc": "Catch fish from the River Elden. Mostly fish." },
-    "herbalism": { "name": "Herbalism", "desc": "Gather herbs for healers and, one day, alchemists." },
-    "exploration": { "name": "Exploration", "desc": "Search the land for coins, maps and things older than anyone remembers." },
-    "smithing": { "name": "Smithing", "desc": "Smelt bars and forge the tools everyone else depends on." }
+    "woodcutting": {
+      "name": "Woodcutting",
+      "desc": "Fell trees for timber. Every settlement starts with wood."
+    },
+    "mining": {
+      "name": "Mining",
+      "desc": "Dig stone, ore and coal from the hills."
+    },
+    "fishing": {
+      "name": "Fishing",
+      "desc": "Catch fish from the River Elden. Mostly fish."
+    },
+    "herbalism": {
+      "name": "Herbalism",
+      "desc": "Gather herbs for healers and, one day, alchemists."
+    },
+    "exploration": {
+      "name": "Exploration",
+      "desc": "Search the land for coins, maps and things older than anyone remembers."
+    },
+    "smithing": {
+      "name": "Smithing",
+      "desc": "Smelt bars and forge the tools everyone else depends on."
+    }
   },
   "regions": {
-    "greenlands": { "name": "The Greenlands", "village": "Eldenford" }
+    "greenlands": {
+      "name": "the Greenlands",
+      "village": "Eldenford"
+    }
   },
   "items": {
-    "birch_log": { "name": "Birch Logs", "desc": "Pale, light and honest. Burns quickly; builds slowly." },
-    "ash_log": { "name": "Ash Logs", "desc": "Springy and strong. Coopers and toolmakers fight over it." },
-    "oak_log": { "name": "Oak Logs", "desc": "Heavy, slow to cut and worth it. Bridges are made of this." },
-    "stone": { "name": "Stone", "desc": "The Greenlands have plenty. The well needs more." },
-    "iron_ore": { "name": "Iron Ore", "desc": "Rust-red rock with a future in it." },
-    "coal": { "name": "Coal", "desc": "Turns iron into steel and clean hands into black ones." },
-    "perch": { "name": "Perch", "desc": "A striped little fish. Plentiful, bony, cheerful." },
-    "trout": { "name": "Trout", "desc": "The innkeeper's favourite. He won't say why." },
-    "pike": { "name": "Pike", "desc": "All teeth and opinions." },
-    "golden_riverfish": { "name": "Golden Riverfish", "desc": "Shines like a coin in the water. Some say it's lucky. Most say you made it up." },
-    "old_boot": { "name": "Old Boot", "desc": "Left foot. The river is keeping the right one." },
-    "yarrow": { "name": "Yarrow", "desc": "Feathery leaves and tiny white flowers. Stops small bleeding and big complaining." },
-    "comfrey": { "name": "Comfrey", "desc": "Healers call it knitbone. Patients call it 'that smell'." },
-    "silverleaf": { "name": "Silverleaf", "desc": "Silver-backed leaves from the shaded edges of old woods." },
-    "moonpetal": { "name": "Moonpetal", "desc": "Opens only at night. Nobody knows what it's for yet, which is exciting." },
-    "coin": { "name": "Coins", "desc": "Old, new, clipped and honest. The village takes them all." },
-    "map_fragment": { "name": "Map Fragment", "desc": "A torn corner of someone's map. Not all of its roads exist anymore." },
-    "carved_bird": { "name": "Carved Wooden Bird", "desc": "A child's toy, worn smooth. Someone loved it." },
-    "rusted_brooch": { "name": "Rusted Brooch", "desc": "The crest is too worn to read. It must have meant something." },
-    "ancient_arrowhead": { "name": "Ancient Arrowhead", "desc": "Flint, not iron. Older than the road you found it on." },
-    "cracked_signet": { "name": "Cracked Signet Ring", "desc": "A noble's seal from a house no one in Eldenford can name." },
-    "silver_locket": { "name": "Silver Locket", "desc": "It still opens. The portrait inside has faded to a smile." },
-    "iron_bar": { "name": "Iron Bar", "desc": "Smelted from ore over a birch-wood fire. The start of almost everything." },
-    "steel_bar": { "name": "Steel Bar", "desc": "Iron that met enough coal to become stubborn." },
-    "worn_axe": { "name": "Worn Axe", "desc": "Your first axe. Chipped, dependable, slightly sad." },
-    "worn_pickaxe": { "name": "Worn Pickaxe", "desc": "The handle has been replaced twice. The head is original. Probably." },
-    "worn_rod": { "name": "Worn Rod", "desc": "A bent hook on a string on a stick. It catches things." },
-    "worn_sickle": { "name": "Worn Sickle", "desc": "Dull enough to be safe, sharp enough to work." },
-    "iron_axe": { "name": "Iron Axe", "desc": "A proper axe with an iron head." },
-    "iron_pickaxe": { "name": "Iron Pickaxe", "desc": "Ore comes easier to an iron point." },
-    "iron_rod": { "name": "Iron-hook Rod", "desc": "A forged hook that bends but doesn't break." },
-    "iron_sickle": { "name": "Iron Sickle", "desc": "A clean iron edge. The herbs barely notice." },
-    "steel_axe": { "name": "Steel Axe", "desc": "Holds its edge through a whole oak." },
-    "steel_pickaxe": { "name": "Steel Pickaxe", "desc": "Stone gives way, eventually, politely." },
-    "steel_rod": { "name": "Steel-hook Rod", "desc": "Even the pike respect it." },
-    "steel_sickle": { "name": "Steel Sickle", "desc": "Sings when it cuts. The herbs don't." }
+    "birch_log": {
+      "name": "Birch Logs",
+      "desc": "Pale, light and honest. Burns quickly; builds slowly."
+    },
+    "ash_log": {
+      "name": "Ash Logs",
+      "desc": "Springy and strong. Coopers and toolmakers fight over it."
+    },
+    "oak_log": {
+      "name": "Oak Logs",
+      "desc": "Heavy, slow to cut and worth it. Bridges are made of this."
+    },
+    "stone": {
+      "name": "Stone",
+      "desc": "The Greenlands have plenty. The well needs more."
+    },
+    "iron_ore": {
+      "name": "Iron Ore",
+      "desc": "Rust-red rock with a future in it."
+    },
+    "coal": {
+      "name": "Coal",
+      "desc": "Turns iron into steel and clean hands into black ones."
+    },
+    "perch": {
+      "name": "Perch",
+      "desc": "A striped little fish. Plentiful, bony, cheerful."
+    },
+    "trout": {
+      "name": "Trout",
+      "desc": "The innkeeper's favourite. He won't say why."
+    },
+    "pike": {
+      "name": "Pike",
+      "desc": "All teeth and opinions."
+    },
+    "golden_riverfish": {
+      "name": "Golden Riverfish",
+      "desc": "Shines like a coin in the water. Some say it's lucky. Most say you made it up."
+    },
+    "old_boot": {
+      "name": "Old Boot",
+      "desc": "Left foot. The river is keeping the right one."
+    },
+    "yarrow": {
+      "name": "Yarrow",
+      "desc": "Feathery leaves and tiny white flowers. Stops small bleeding and big complaining."
+    },
+    "comfrey": {
+      "name": "Comfrey",
+      "desc": "Healers call it knitbone. Patients call it 'that smell'."
+    },
+    "silverleaf": {
+      "name": "Silverleaf",
+      "desc": "Silver-backed leaves from the shaded edges of old woods."
+    },
+    "moonpetal": {
+      "name": "Moonpetal",
+      "desc": "Opens only at night. Nobody knows what it's for yet, which is exciting."
+    },
+    "coin": {
+      "name": "Coins",
+      "desc": "Old, new, clipped and honest. The village takes them all."
+    },
+    "map_fragment": {
+      "name": "Map Fragment",
+      "desc": "A torn corner of someone's map. Not all of its roads exist anymore."
+    },
+    "carved_bird": {
+      "name": "Carved Wooden Bird",
+      "desc": "A child's toy, worn smooth. Someone loved it."
+    },
+    "rusted_brooch": {
+      "name": "Rusted Brooch",
+      "desc": "The crest is too worn to read. It must have meant something."
+    },
+    "ancient_arrowhead": {
+      "name": "Ancient Arrowhead",
+      "desc": "Flint, not iron. Older than the road you found it on."
+    },
+    "cracked_signet": {
+      "name": "Cracked Signet Ring",
+      "desc": "A noble's seal from a house no one in Eldenford can name."
+    },
+    "silver_locket": {
+      "name": "Silver Locket",
+      "desc": "It still opens. The portrait inside has faded to a smile."
+    },
+    "iron_bar": {
+      "name": "Iron Bar",
+      "desc": "Smelted from ore over a birch-wood fire. The start of almost everything."
+    },
+    "steel_bar": {
+      "name": "Steel Bar",
+      "desc": "Iron that met enough coal to become stubborn."
+    },
+    "worn_axe": {
+      "name": "Worn Axe",
+      "desc": "Your first axe. Chipped, dependable, slightly sad."
+    },
+    "worn_pickaxe": {
+      "name": "Worn Pickaxe",
+      "desc": "The handle has been replaced twice. The head is original. Probably."
+    },
+    "worn_rod": {
+      "name": "Worn Rod",
+      "desc": "A bent hook on a string on a stick. It catches things."
+    },
+    "worn_sickle": {
+      "name": "Worn Sickle",
+      "desc": "Dull enough to be safe, sharp enough to work."
+    },
+    "iron_axe": {
+      "name": "Iron Axe",
+      "desc": "A proper axe with an iron head."
+    },
+    "iron_pickaxe": {
+      "name": "Iron Pickaxe",
+      "desc": "Ore comes easier to an iron point."
+    },
+    "iron_rod": {
+      "name": "Iron-hook Rod",
+      "desc": "A forged hook that bends but doesn't break."
+    },
+    "iron_sickle": {
+      "name": "Iron Sickle",
+      "desc": "A clean iron edge. The herbs barely notice."
+    },
+    "steel_axe": {
+      "name": "Steel Axe",
+      "desc": "Holds its edge through a whole oak."
+    },
+    "steel_pickaxe": {
+      "name": "Steel Pickaxe",
+      "desc": "Stone gives way, eventually, politely."
+    },
+    "steel_rod": {
+      "name": "Steel-hook Rod",
+      "desc": "Even the pike respect it."
+    },
+    "steel_sickle": {
+      "name": "Steel Sickle",
+      "desc": "Sings when it cuts. The herbs don't."
+    }
   },
   "itemCategories": {
     "log": "Timber",
@@ -130,31 +260,106 @@
     "historical": "Historical"
   },
   "actions": {
-    "chop_birch": { "name": "Chop birch", "place": "the birch copse by the mill" },
-    "chop_ash": { "name": "Chop ash", "place": "the ash grove on Tanner's Hill" },
-    "chop_oak": { "name": "Fell oak", "place": "the old oaks of Eldenford" },
-    "mine_stone": { "name": "Quarry stone", "place": "the quarry at the village edge" },
-    "mine_iron": { "name": "Mine iron ore", "place": "the red seam in the hillside" },
-    "mine_coal": { "name": "Mine coal", "place": "the black pit" },
-    "fish_perch": { "name": "Fish for perch", "place": "the shallows of the River Elden" },
-    "fish_trout": { "name": "Fish for trout", "place": "the mill race" },
-    "fish_pike": { "name": "Fish for pike", "place": "the deep pools below the weir" },
-    "gather_yarrow": { "name": "Gather yarrow", "place": "the meadow edges" },
-    "gather_comfrey": { "name": "Gather comfrey", "place": "the damp riverbanks" },
-    "gather_silverleaf": { "name": "Gather silverleaf", "place": "the shaded edge of the old wood" },
-    "explore_meadows": { "name": "Wander the meadows", "place": "the meadows around Eldenford" },
-    "explore_old_road": { "name": "Follow the old road", "place": "the overgrown king's road" },
-    "explore_watchtower": { "name": "Search the ruined watchtower", "place": "a broken tower on the ridge" },
-    "smelt_iron_bar": { "name": "Smelt iron bars", "place": "Hilde's forge" },
-    "forge_iron_rod": { "name": "Forge an iron-hook rod", "place": "Hilde's forge" },
-    "forge_iron_sickle": { "name": "Forge an iron sickle", "place": "Hilde's forge" },
-    "forge_iron_axe": { "name": "Forge an iron axe", "place": "Hilde's forge" },
-    "forge_iron_pickaxe": { "name": "Forge an iron pickaxe", "place": "Hilde's forge" },
-    "smelt_steel_bar": { "name": "Smelt steel bars", "place": "Hilde's forge" },
-    "forge_steel_rod": { "name": "Forge a steel-hook rod", "place": "Hilde's forge" },
-    "forge_steel_sickle": { "name": "Forge a steel sickle", "place": "Hilde's forge" },
-    "forge_steel_axe": { "name": "Forge a steel axe", "place": "Hilde's forge" },
-    "forge_steel_pickaxe": { "name": "Forge a steel pickaxe", "place": "Hilde's forge" }
+    "chop_birch": {
+      "name": "Chop birch",
+      "place": "the birch copse by the mill"
+    },
+    "chop_ash": {
+      "name": "Chop ash",
+      "place": "the ash grove on Tanner's Hill"
+    },
+    "chop_oak": {
+      "name": "Fell oak",
+      "place": "the old oaks of Eldenford"
+    },
+    "mine_stone": {
+      "name": "Quarry stone",
+      "place": "the quarry at the village edge"
+    },
+    "mine_iron": {
+      "name": "Mine iron ore",
+      "place": "the red seam in the hillside"
+    },
+    "mine_coal": {
+      "name": "Mine coal",
+      "place": "the black pit"
+    },
+    "fish_perch": {
+      "name": "Fish for perch",
+      "place": "the shallows of the River Elden"
+    },
+    "fish_trout": {
+      "name": "Fish for trout",
+      "place": "the mill race"
+    },
+    "fish_pike": {
+      "name": "Fish for pike",
+      "place": "the deep pools below the weir"
+    },
+    "gather_yarrow": {
+      "name": "Gather yarrow",
+      "place": "the meadow edges"
+    },
+    "gather_comfrey": {
+      "name": "Gather comfrey",
+      "place": "the damp riverbanks"
+    },
+    "gather_silverleaf": {
+      "name": "Gather silverleaf",
+      "place": "the shaded edge of the old wood"
+    },
+    "explore_meadows": {
+      "name": "Wander the meadows",
+      "place": "the meadows around Eldenford"
+    },
+    "explore_old_road": {
+      "name": "Follow the old road",
+      "place": "the overgrown king's road"
+    },
+    "explore_watchtower": {
+      "name": "Search the ruined watchtower",
+      "place": "a broken tower on the ridge"
+    },
+    "smelt_iron_bar": {
+      "name": "Smelt iron bars",
+      "place": "Hilde's forge"
+    },
+    "forge_iron_rod": {
+      "name": "Forge an iron-hook rod",
+      "place": "Hilde's forge"
+    },
+    "forge_iron_sickle": {
+      "name": "Forge an iron sickle",
+      "place": "Hilde's forge"
+    },
+    "forge_iron_axe": {
+      "name": "Forge an iron axe",
+      "place": "Hilde's forge"
+    },
+    "forge_iron_pickaxe": {
+      "name": "Forge an iron pickaxe",
+      "place": "Hilde's forge"
+    },
+    "smelt_steel_bar": {
+      "name": "Smelt steel bars",
+      "place": "Hilde's forge"
+    },
+    "forge_steel_rod": {
+      "name": "Forge a steel-hook rod",
+      "place": "Hilde's forge"
+    },
+    "forge_steel_sickle": {
+      "name": "Forge a steel sickle",
+      "place": "Hilde's forge"
+    },
+    "forge_steel_axe": {
+      "name": "Forge a steel axe",
+      "place": "Hilde's forge"
+    },
+    "forge_steel_pickaxe": {
+      "name": "Forge a steel pickaxe",
+      "place": "Hilde's forge"
+    }
   },
   "achievements": {
     "skill_level": "Reached {{skill}} {{level}}",
@@ -219,21 +424,279 @@
     "ysolde": "Ysolde, a travelling cartographer"
   },
   "contracts": {
-    "firewood_for_the_mill": { "title": "Firewood for the mill", "text": "The millstones don't turn themselves, and neither does the kettle." },
-    "barrel_staves": { "title": "Staves for barrels", "text": "Ash bends without breaking. So do coopers, after a long day." },
-    "bridge_timbers": { "title": "Timbers for a bridge", "text": "One day the Elden will have a proper bridge. It starts with oak." },
-    "mend_the_well": { "title": "Mend the well", "text": "The well is older than the village and twice as stubborn." },
-    "ore_for_the_forge": { "title": "Ore for the forge", "text": "Hilde has more orders than iron." },
-    "coal_for_the_forge": { "title": "Coal for the forge", "text": "Steel needs a hotter fire. Bring coal." },
-    "harvest_supper": { "title": "The harvest supper", "text": "Half the village, one long table and a great many perch." },
-    "trout_for_the_inn": { "title": "Trout for the inn", "text": "Bram promised his guests trout. Bram promises a lot of things." },
-    "pike_for_the_feast": { "title": "A pike for the feast", "text": "The reeve wants something impressive on the table." },
-    "boot_for_the_scarecrow": { "title": "A boot for the scarecrow", "text": "Edda's scarecrow has lost a boot. Don't ask how." },
-    "yarrow_for_the_healer": { "title": "Yarrow for the healer", "text": "Small cuts, big complaints. Maren needs yarrow for both." },
-    "comfrey_poultices": { "title": "Comfrey poultices", "text": "Farmers twist ankles; Maren untwists them." },
-    "silverleaf_tonic": { "title": "Silverleaf tonic", "text": "A tonic for the reeve's cough. He insists it is not a cough." },
-    "fragments_for_the_cartographer": { "title": "Fragments for a cartographer", "text": "Ysolde is piecing together a map of roads that no longer exist." },
-    "hoops_for_the_cooper": { "title": "Hoops for the cooper", "text": "Barrels need iron hoops, and Garrick needs barrels." },
-    "steel_for_the_reeve": { "title": "Steel for the reeve", "text": "The reeve wants new hinges for the granary. Steel ones." }
+    "firewood_for_the_mill": {
+      "title": "Firewood for the mill",
+      "text": "The millstones don't turn themselves, and neither does the kettle."
+    },
+    "barrel_staves": {
+      "title": "Staves for barrels",
+      "text": "Ash bends without breaking. So do coopers, after a long day."
+    },
+    "bridge_timbers": {
+      "title": "Timbers for a bridge",
+      "text": "One day the Elden will have a proper bridge. It starts with oak."
+    },
+    "mend_the_well": {
+      "title": "Mend the well",
+      "text": "The well is older than the village and twice as stubborn."
+    },
+    "ore_for_the_forge": {
+      "title": "Ore for the forge",
+      "text": "Hilde has more orders than iron."
+    },
+    "coal_for_the_forge": {
+      "title": "Coal for the forge",
+      "text": "Steel needs a hotter fire. Bring coal."
+    },
+    "harvest_supper": {
+      "title": "The harvest supper",
+      "text": "Half the village, one long table and a great many perch."
+    },
+    "trout_for_the_inn": {
+      "title": "Trout for the inn",
+      "text": "Bram promised his guests trout. Bram promises a lot of things."
+    },
+    "pike_for_the_feast": {
+      "title": "A pike for the feast",
+      "text": "The reeve wants something impressive on the table."
+    },
+    "boot_for_the_scarecrow": {
+      "title": "A boot for the scarecrow",
+      "text": "Edda's scarecrow has lost a boot. Don't ask how."
+    },
+    "yarrow_for_the_healer": {
+      "title": "Yarrow for the healer",
+      "text": "Small cuts, big complaints. Maren needs yarrow for both."
+    },
+    "comfrey_poultices": {
+      "title": "Comfrey poultices",
+      "text": "Farmers twist ankles; Maren untwists them."
+    },
+    "silverleaf_tonic": {
+      "title": "Silverleaf tonic",
+      "text": "A tonic for the reeve's cough. He insists it is not a cough."
+    },
+    "fragments_for_the_cartographer": {
+      "title": "Fragments for a cartographer",
+      "text": "Ysolde is piecing together a map of roads that no longer exist."
+    },
+    "hoops_for_the_cooper": {
+      "title": "Hoops for the cooper",
+      "text": "Barrels need iron hoops, and Garrick needs barrels."
+    },
+    "steel_for_the_reeve": {
+      "title": "Steel for the reeve",
+      "text": "The reeve wants new hinges for the granary. Steel ones."
+    }
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 6 characters",
+    "enter": "Enter the Greenlands",
+    "create": "Create account",
+    "saveNote": "Your character lives on the server, not on this phone. Sign in on any device to carry on where you left off.",
+    "confirmEmail": "We've sent a confirmation link to {{email}}. Open it, then come back and sign in.",
+    "signOut": "Sign out",
+    "errors": {
+      "invalidCredentials": "That email and password don't match.",
+      "userExists": "An account with this email already exists. Sign in instead.",
+      "weakPassword": "Choose a longer password (at least 6 characters).",
+      "notConfirmed": "Confirm your email first: check your inbox for the link."
+    }
+  },
+  "errorScreen": {
+    "title": "Something went wrong",
+    "body": "Your progress is safe on the server. Try again in a moment."
+  },
+  "setup": {
+    "label": "Setup needed",
+    "body": "This build doesn't know which server to use. Copy .env.example to .env and fill in your Supabase project URL and publishable key.",
+    "local": "No Supabase project yet? Run `npm run local` and use the values it prints.",
+    "restart": "Then restart Expo with `npx expo start --clear`."
+  },
+  "create": {
+    "title": "A traveller arrives",
+    "intro": "You come to Eldenford in the Greenlands as an ordinary traveller, with a few coins, worn tools and no reputation. Who are you?",
+    "randomise": "Randomise",
+    "skin": "Skin",
+    "hair": "Hair",
+    "hairColor": "Hair colour",
+    "beard": "Beard",
+    "cloak": "Cloak",
+    "hairStyles": {
+      "bald": "Bald",
+      "cropped": "Cropped",
+      "swept": "Swept",
+      "long": "Long",
+      "bun": "Bun",
+      "hood": "Hood",
+      "curls": "Curls"
+    },
+    "beardStyles": {
+      "none": "None",
+      "stubble": "Stubble",
+      "short": "Short",
+      "long": "Long",
+      "moustache": "Moustache"
+    },
+    "nameLabel": "Your name",
+    "namePlaceholder": "Thoren, Elara, Brann…",
+    "nameHint": "2–20 letters. Spaces, apostrophes and hyphens are fine.",
+    "nameCharacters": "Only letters, single spaces, apostrophes and hyphens.",
+    "begin": "Begin your journey"
+  },
+  "inventory": {
+    "title": "Inventory"
+  },
+  "wordsScreen": {
+    "title": "Earned Words"
+  },
+  "contractsScreen": {
+    "title": "Village contracts"
+  },
+  "chronicleScreen": {
+    "title": "Chronicle",
+    "heading": "The chronicle of {{name}}",
+    "intro": "A permanent record of what you have actually done. Nothing in it can be changed, not even by the server.",
+    "older": "Older entries",
+    "beginning": "This is where the story begins."
+  },
+  "character": {
+    "dayIn": "Day {{day}} in {{region}}",
+    "chooseWords": "Choose words you have earned to show here",
+    "noWordsYet": "No earned words yet. Finish your first task to earn some.",
+    "totalLevel": "Total level",
+    "coins": "Coins",
+    "achievements": "Achievements",
+    "skills": "Skills",
+    "inventoryDetail": "Resources, curios and tools",
+    "wordsDetail_one": "{{count}} line earned",
+    "wordsDetail_other": "{{count}} lines earned",
+    "chronicleDetail": "Everything you have lived through",
+    "contentVersion": "content {{version}}",
+    "maxLevel": "Maximum level · {{xp}} XP",
+    "xpToNext": "{{xp}} / {{need}} XP to level {{level}}"
+  },
+  "adventure": {
+    "title": "Adventure",
+    "subtitle": "{{village}}, {{region}}",
+    "versionLabel": "Game data mismatch",
+    "versionMismatch": "The server's game data ({{server}}) is not the same as this app's ({{app}}). Run supabase/seed.sql on the server, or update the app.",
+    "idle": "{{name}} is resting by the fire. Choose something to do: it carries on even while the app is closed.",
+    "contractsReady_one": "{{count}} request ready to deliver",
+    "contractsReady_other": "{{count}} requests ready to deliver",
+    "contractsOpen_one": "{{count}} open request",
+    "contractsOpen_other": "{{count}} open requests",
+    "perHour": "≈ {{qty}}/h",
+    "canMake_one": "can make {{count}}",
+    "canMake_other": "can make {{count}}",
+    "needMaterials": "needs materials",
+    "finished": "Finished",
+    "inProgress": "In progress",
+    "progress": "Activity progress",
+    "readyToCollect": "Ready to collect",
+    "timeLeft": "{{time}} left",
+    "keepsRunning": "Runs on the server: you can close the app.",
+    "collect": "Collect",
+    "stopConfirm": "Stop now? You keep everything finished so far; the rest of the time is lost.",
+    "stopNow": "Stop now",
+    "stopAndCollect": "Stop and collect",
+    "soFarGather_one": "≈ {{qty}} {{item}} so far",
+    "soFarGather_other": "≈ {{qty}} {{item}} so far",
+    "soFarCraft": "{{done}} of {{planned}} {{item}} made"
+  },
+  "dev": {
+    "label": "Local backend · developer tools",
+    "body": "Skip time on the running activity. This only exists with npm run local.",
+    "skip": "+{{minutes}} min"
+  },
+  "action": {
+    "unknown": "This activity doesn't exist (anymore).",
+    "currentLevel": "You are level {{level}}.",
+    "mostly": "Most of the time",
+    "sometimes": "Sometimes",
+    "rarely": "Rarely",
+    "veryRarely": "Very rarely",
+    "whatYouFind": "What you may find",
+    "howItGoes": "How it goes",
+    "attempt": "One attempt every {{time}}, {{chance}} chance of success at your level.",
+    "withTool": "Using your {{tool}} ({{speed}} faster than worn tools).",
+    "noTool": "You need a {{slot}} equipped.",
+    "xpEach": "{{xp}} {{skill}} XP for each success.",
+    "howLong": "How long",
+    "aboutItems": "≈ {{qty}} {{item}}",
+    "aboutXp": "≈ {{xp}} XP",
+    "estimateNote": "Estimates. The server decides what really happens when you collect.",
+    "busy": "Finish or stop your current activity first.",
+    "begin": "Begin · {{duration}}",
+    "makes": "Makes",
+    "toolNote": "Works {{speed}} faster than worn tools. Needs {{skill}} {{level}} to use.",
+    "perCraft": "{{time}} each · {{xp}} XP each",
+    "materials": "Materials",
+    "notEnough": "You don't have enough materials for even one.",
+    "howMany": "How many",
+    "max_one": "Max {{count}}",
+    "max_other": "Max {{count}}",
+    "craftTotal": "Takes {{time}} · {{xp}} XP",
+    "reserveNote": "Materials are set aside when you begin. Stop early and the unused ones come back.",
+    "beginCraft_one": "Make {{count}}",
+    "beginCraft_other": "Make {{count}}",
+    "withWornTool": "Using your {{tool}}. Better tools work faster: Smithing can make them.",
+    "needEach": "{{qty}} for each one",
+    "haveNeed": "{{have}} / {{need}}"
+  },
+  "result": {
+    "stoppedEarly": "Stopped early after {{time}}",
+    "complete": "Completed · {{time}}",
+    "levelUp": "{{skill}} level up!",
+    "levelFromTo": "Level {{from}} → {{to}}",
+    "youGained": "You gained",
+    "nothing": "Nothing this time. Better luck next time.",
+    "forgedBy": "Forged by {{name}}",
+    "xp": "+{{xp}} {{skill}} XP",
+    "attempts": "{{successes}} successes from {{attempts}} attempts",
+    "equipped": "Your new {{item}} is equipped: it is better than your old one.",
+    "returned": "Materials returned",
+    "contractThanks": "{{giver}} thanks you.",
+    "delivered": "Delivered",
+    "achievements": "Achievements",
+    "newWords": "New words earned",
+    "wordsHint": "Choose which words you show in Earned Words →"
+  },
+  "chronicle": {
+    "arrived": "Arrived in {{region}} as an ordinary traveller.",
+    "achievement": "Achievement: {{title}}",
+    "words": "Earned the words “{{text}}”",
+    "found": "Found {{qty}} × {{item}} at {{place}}.",
+    "foundFirst": "First find: {{item}}, at {{place}}.",
+    "crafted": "Forged a new tool: {{item}}.",
+    "contract": "Fulfilled a request for {{giver}}: {{qty}} × {{item}} for {{coins}} coins."
+  },
+  "errors": {
+    "NOT_SIGNED_IN": "You're signed out. Sign in again.",
+    "NO_CHARACTER": "You don't have a character yet.",
+    "CHARACTER_EXISTS": "You already have a character.",
+    "BAD_NAME": "That name isn't allowed. Use 2–20 letters, with single spaces, apostrophes or hyphens.",
+    "BAD_PORTRAIT": "That appearance isn't valid.",
+    "ACTIVITY_RUNNING": "You're already busy. Collect or stop your current activity first.",
+    "UNKNOWN_ACTION": "That activity doesn't exist.",
+    "WRONG_REGION": "That activity is in another region.",
+    "LEVEL_TOO_LOW": "Your level is too low for that.",
+    "BAD_DURATION": "Choose one of the listed durations.",
+    "NO_TOOL": "You need the right tool equipped.",
+    "BAD_QUANTITY": "Choose how many to make.",
+    "TOO_LONG": "That would take longer than 10 hours. Make fewer.",
+    "NOT_ENOUGH_ITEMS": "You don't have enough of that.",
+    "NOT_FOUND": "That no longer exists. Pull down to refresh.",
+    "NOT_A_TOOL": "That isn't a tool.",
+    "CONTRACT_CLOSED": "That request is already closed.",
+    "TOO_SOON": "This request can't be set aside yet.",
+    "WORDS_NOT_EARNED": "You haven't earned those words.",
+    "NETWORK": "Can't reach the server. Check your connection and try again.",
+    "BAD_RESPONSE": "The server answered in an unexpected way. Is the app up to date?",
+    "UNKNOWN": "Something went wrong. Please try again."
   }
 }

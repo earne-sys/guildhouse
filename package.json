@@ -41,7 +41,7 @@
     "web": "expo start --web",
     "local": "tsx local-backend/server.ts",
     "content": "tsx scripts/build-content.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run content -- --check && npm run typecheck && npm test"
