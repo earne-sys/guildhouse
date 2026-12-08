@@ -112,6 +112,8 @@ src/i18n/         translations                     docs/                 guides 
 
 ## Docs
 
+- [docs/design.md](docs/design.md): the design rules every feature must follow, and what GDD 0.2
+  should add
 - [docs/your-turn.md](docs/your-turn.md): the three screens to build next (Earned Words,
   Inventory, Village Contracts), with steps and acceptance criteria
 - [docs/history-model.md](docs/history-model.md): events, counters, achievements and Earned Words
