@@ -36,7 +36,7 @@ changes; GDD 0.3 ("Detailed gameplay rules and economic balancing") is where the
 | Region | The Greenlands, village of Eldenford (new name for the GDD's starter region) |
 | Visual theme | "Antique Gold" (chosen 8 Dec 2026): background #1C1B17, surface #27251F, primary #C7AB6E, text #E5DFD0, muted text #AAA69B, border #3B3830. Replaces the GDD's sample forest palette (ch. 28); `src/theme/index.ts` |
 
-## Questions this raised for the GDD
+## Questions for GDD 0.2
 
 1. **Permanent history vs. deleting an account.** History is append-only, but privacy law and
    app-store rules require real account deletion. Proposal: on deletion, anonymise the character
@@ -51,3 +51,10 @@ changes; GDD 0.3 ("Detailed gameplay rules and economic balancing") is where the
    the new roadmap; ch. 31 still shows the old one.
 5. **Early tester group.** The social bet can only be tested with other people; a closed group
    from 0.3 would de-risk 0.4–0.8.
+6. **Settlement stages.** GDD ch. 5 proposes six stages (Outpost, Hamlet, Village, Township,
+   Stronghold, Kingdom), extending the original four, but leaves what unlocks each one open.
+   App 0.2 builds settlements, so the stages and their requirements need deciding first.
+7. **War and death before launch.** GDD ch. 31 puts conquest, sanctuary, monarchs and permadeath
+   after launch; the roadmap puts The Fall (0.7) and The Legacy (0.8) before 1.0. Proposal: keep
+   the roadmap order, but build 0.6–0.8 so each system can be switched off at launch if testing
+   (question 5) says it isn't ready.
