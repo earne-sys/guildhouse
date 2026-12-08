@@ -41,4 +41,7 @@ implementation detail: ask.
 - Expo installs: use `EXPO_OFFLINE=1 npx expo install <pkg>` in sandboxes without access to
   Expo's API.
 - Numbers are provisional until GDD 0.3; record rule decisions in docs/decisions.md.
-- Commit in small, meaningful steps; Burak reviews history on GitHub.
+- Commit in small, meaningful steps; Burak reviews history on GitHub. Author commits as his
+  account (earne-sys, with the email on his own commits in `git log`) and add no Co-Authored-By
+  or Claude-Session lines: he wants only earne-sys shown as a contributor and credits Claude in
+  the repo description himself.
