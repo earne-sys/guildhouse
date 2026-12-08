@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     padding: space(3),
     borderRadius: radius.sm,
-    backgroundColor: '#3A2622',
+    backgroundColor: colors.dangerBg,
   },
   errorText: { color: colors.danger, flex: 1 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space(3), padding: space(8) },
