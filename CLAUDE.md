@@ -8,6 +8,10 @@ against that file's acceptance criteria.
 
 Also read AGENTS.md (Expo's own guidance: SDK 58, check versioned docs before using Expo APIs).
 
+Read docs/design.md before designing or changing a feature: the game's design rules, from GDD 0.1
+and Burak's design conversation. A feature that would break one is Burak's decision, not an
+implementation detail: ask.
+
 ## Non-negotiable architecture
 
 - **The server decides.** All game logic lives in Postgres functions
