@@ -19,8 +19,8 @@ changes; GDD 0.3 ("Detailed gameplay rules and economic balancing") is where the
 | Better tools | A forged tool that beats the equipped one is equipped automatically, if usable. | Fewer taps; the player can still change it in the inventory. |
 | Accounts | Email and password, one living character per account. | Saves survive reinstalls and phone changes; account ≠ character for 0.7/0.8. |
 | Names | 2–20 letters with single spaces, apostrophes or hyphens; not unique. | *Open:* full naming policy and filtering for 0.3, when names become visible. |
-| Paths (specialisation) | Every character chooses a primary profession and a secondary specialisation when created (Burak's specialisation design, 10 Dec 2026). Six paths in 0.1: Blacksmith, Miner, Woodcutter, Fisherman, Explorer, Herbalist. Warrior, Merchant, Scholar and Diplomat are shown but locked until their skills exist. | Rule 9: specialists need each other; no character can do everything. |
-| Mastery limits | Every skill starts at 1. Primary profession up to 99, secondary specialisation up to 60, every other skill up to 40 (`CONFIG.mastery`, configurable). Experience beyond a limit is not gained, and the result screen says so. | A limit you can grind past is no limit. *Open:* question 10. |
+| Paths (specialisation) | Every character chooses a primary profession and a secondary specialisation when created (Burak's specialisation design, 10 Dec 2026). Six paths in 0.1: Blacksmith, Miner, Woodcutter, Fisherman, Explorer, Herbalist. The other four are shown but locked until the version that opens them, one per version (Burak's roadmap, 10 Dec 2026): Merchant 0.2 (guild economy and trading), Scholar 0.3 (libraries, research and historical knowledge), Diplomat 0.4 (alliances and political relationships), Warrior 0.5 (combat and territorial defence). All ten from 0.5. | Rule 9: specialists need each other; no character can do everything. |
+| Mastery limits | Every skill starts at 1. Primary profession up to 99, secondary specialisation up to 60, every other skill up to 40 (`CONFIG.mastery`, configurable). Experience beyond a limit is not gained, and the result screen says so. | A limit you can grind past is no limit. *Open:* question 9. |
 | Specialist work | Some activities need the specialisation, not merely the level: open to primary *or* secondary (`specialist: 'any'`, one gathering spot per path) or to the primary only (`'primary'`, fine steel tools for Blacksmiths). Every basic activity stays open to everyone. | Solo players can progress in everything up to 40; the best work and finds need the right path. |
 | Professional titles | Novice 1, Apprentice 10, Craftsman 20, Expert 40, Master 60, Grandmaster 80, Legendary 99, for the primary profession only. Each rank from Apprentice is an achievement, and 12 Earned Words lines need one. | A Miner with Smithing 20 has the skill, not the title "Craftsman Blacksmith". |
 | Changing path | Free for 7 days after the first choice (`CONFIG.mastery.freeChangeSeconds`), not while an activity runs. Experience above a new limit is archived (`archived_xp`), never lost, and returns when a later choice raises the limit. After 7 days the path is set until a formal change ("The Calling") exists. | The Calling's first stage. Achievements and Earned Words stay whatever happens (history is permanent). |
@@ -57,9 +57,11 @@ changes; GDD 0.3 ("Detailed gameplay rules and economic balancing") is where the
    become guild donations and founding costs in 0.2. Is that fine for a prototype?
 3. **Notifications.** Activities finish while the app is closed; an optional local notification
    ("Your woodcutting is done") fits GDD ch. 2's "optional and informative". Not built yet.
-4. **Unplaced systems.** Player trading and the marketplace (ch. 7), expeditions and collections
-   (ch. 8), duels and the Arena (ch. 20) and seasonal world events (ch. 27) have no app version in
-   the new roadmap; ch. 31 still shows the old one.
+4. **Unplaced systems.** Expeditions and collections (ch. 8) and seasonal world events (ch. 27)
+   have no app version in the new roadmap; ch. 31 still shows the old one. Two now have a likely
+   home: player trading and the marketplace (ch. 7) with the Merchant in 0.2 ("guild economy and
+   trading"), and duels and the Arena (ch. 20) with 0.5's "individual combat" (within rule 7:
+   only duels both sides accept). Confirm both.
 5. **Early tester group.** The social bet can only be tested with other people; a closed group
    from 0.3 would de-risk 0.4–0.8.
 6. **Settlement stages.** GDD ch. 5 proposes six stages (Outpost, Hamlet, Village, Township,
@@ -69,15 +71,11 @@ changes; GDD 0.3 ("Detailed gameplay rules and economic balancing") is where the
    after launch; the roadmap puts The Fall (0.7) and The Legacy (0.8) before 1.0. Proposal: keep
    the roadmap order, but build 0.6–0.8 so each system can be switched off at launch if testing
    (question 5) says it isn't ready.
-8. **When the other four paths open.** Warrior, Merchant, Scholar and Diplomat need skills that
-   don't exist yet. Suggestion: Diplomat with The Fellowship (0.4, diplomacy and alliances),
-   Warrior with The Age of Banners (0.6, warfare), Merchant with trading (question 4), Scholar
-   with research when settlements get it (0.2 or later).
-9. **The Calling after day 7.** How a formal change of profession works: what it costs, how long
+8. **The Calling after day 7.** How a formal change of profession works: what it costs, how long
    it takes, and whether a master's old profession keeps a higher limit than 60 (the design's
    example: Smithing 99 → 60 active, Mining 60 → 40). The database already archives experience
    and keeps every choice, so any answer fits.
-10. **Experience beyond a limit.** In 0.1 it is simply not gained. The alternative is to bank it
-    in the archive, but then a later change of path would hand back months of free progress.
-11. **Rank names per path.** "Craftsman" reads well for a Blacksmith, less so for an Explorer or
+9. **Experience beyond a limit.** In 0.1 it is simply not gained. The alternative is to bank it
+   in the archive, but then a later change of path would hand back months of free progress.
+10. **Rank names per path.** "Craftsman" reads well for a Blacksmith, less so for an Explorer or
     a Fisherman. Keep one ladder, or give each path its own names?

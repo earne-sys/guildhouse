@@ -181,7 +181,7 @@
     "secondary": "Secondary specialisation",
     "secondaryHint": "A second craft, up to level {{level}}. Every other skill stops at level {{general}}.",
     "maxLevel": "Maximum {{skill}} level: {{level}}",
-    "comingLater": "Comes in a later version",
+    "opensIn": "Opens in App {{version}}",
     "potential": "Your character's potential",
     "max": "Max {{level}}",
     "openToAll": "Every basic activity stays open to everyone. Your path decides how far you can go, and opens work that only it can do.",
