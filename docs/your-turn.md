@@ -77,8 +77,8 @@ collects them and chooses one to show under their portrait.
 
 **Steps**
 1. Title area: how many lines are earned out of how many exist (`state.words.length` / `CONTENT.words.length`).
-   There are 31 lines; 12 of them belong to one profession each (only an Apprentice or Craftsman
-   Blacksmith can say the Blacksmith lines, and so on).
+   There are 31 lines; 12 of them belong to one profession each (only a character whose
+   profession is Blacksmith, with Smithing 10 or 20, can say the Blacksmith lines, and so on).
 2. One card per earned line, **newest first**: the line in a `<Quote>`, a tone `<Pill>`, the
    rarity in its colour *and* its name, and "Earned 8 December 2026" (`formatDate`).
 3. Mark the chosen line clearly (gold border via `<Panel highlight>`, plus a text label such as
@@ -96,8 +96,9 @@ collects them and chooses one to show under their portrait.
 **Stretch:** below the earned lines, show *locked* lines as "? ? ?" with only a hint of how to
 earn them. A line's `conditions` usually point at an achievement (`{ type: 'achievement', id }`),
 so the hint can be `achievementTitle(id)`; for counter conditions you can show progress from
-`state.counters` (for example `gathered:old_boot` 7 / 20). Profession lines point at a title
-achievement, so their hint already reads "Apprentice Blacksmith".
+`state.counters` (for example `gathered:old_boot` 7 / 20). Profession lines need two things at
+once (`all`): the profession (`{ type: 'path', path }`) and the skill level, so their hint can
+read "Blacksmith, Smithing 10" (`pathName`, `skillName`).
 
 ---
 

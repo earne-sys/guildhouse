@@ -26,9 +26,14 @@ resource gathering, smithing and inventory, built on the foundations the rest of
 - **Choose your path.** Every character picks a primary profession (Blacksmith, Miner,
   Woodcutter, Fisherman, Explorer or Herbalist) and a secondary specialisation. All skills start
   at 1; the profession goes to 99, the specialisation to 60, everything else to 40. Specialist
-  work, professional titles (Novice to Legendary) and some Earned Words need the path, not just
-  the level. Paths can be changed freely for 7 days; experience above a new limit is archived,
-  never lost. Merchant (0.2), Scholar (0.3), Diplomat (0.4) and Warrior (0.5) open later.
+  work and some Earned Words need the path, not just the level. Paths can be changed freely for
+  7 days; experience above a new limit is archived, never lost. Merchant (0.2), Scholar (0.3),
+  Diplomat (0.4) and Warrior (0.5) open later.
+- **Titles.** 15 named titles per profession, from Forge Apprentice to Living Anvil, held by
+  active level: general skills reach the level-40 title, a specialisation the level-60 one, and
+  only the profession goes higher. Every title earned stays in the character's record; the
+  Titles screen shows what's earned, current, next and out of reach. Historical titles (first
+  in the world) are prepared for persistent worlds.
 - **Timed activities on server time.** Choose 15 minutes to 10 hours; the activity runs on the
   server while the app is closed. Collect when it's done, or stop early and keep what's finished.
   Collecting is exactly-once: a double tap or a reconnect can never pay twice.
@@ -80,7 +85,7 @@ Later changes:
 | `npx expo start` | Start the app (Expo Go, browser, emulators) |
 | `npm run local` | Local backend on port 54321 (data kept in `.local-db/`; delete it to start over) |
 | `npm run content` | Regenerate `supabase/seed.sql`, `supabase/setup.sql` and the content version |
-| `npm test` | 60 tests: content integrity, game rules, paths and security on a real Postgres |
+| `npm test` | 76 tests: content integrity, game rules, paths, titles and security on a real Postgres |
 | `npm run typecheck` | TypeScript for the app and for the Node tools |
 | `npm run check` | All of the above; run it before every pull request |
 
