@@ -8,20 +8,22 @@ import type { PathDef, RankDef } from './types';
  * CONFIG.mastery.primary as the primary profession, .secondary as the secondary specialisation,
  * and .general otherwise. Every character is valuable; none can do everything.
  *
- * Warrior, Merchant, Scholar and Diplomat need skills that don't exist yet (skillId null): they
- * are shown, but can't be chosen until a later version adds their skill.
+ * Merchant, Scholar, Diplomat and Warrior need skills that don't exist yet (skillId null): they
+ * are shown, but can't be chosen until the version that opens them (Burak's roadmap, 10 December
+ * 2026): Merchant 0.2 (guild economy and trading), Scholar 0.3 (libraries, research and
+ * historical knowledge), Diplomat 0.4 (alliances), Warrior 0.5 (combat and territorial defence).
  */
 export const PATHS: PathDef[] = [
-  { id: 'blacksmith', skillId: 'smithing', partner: 'miner', icon: 'anvil', sortOrder: 1 },
-  { id: 'miner', skillId: 'mining', partner: 'blacksmith', icon: 'pickaxe', sortOrder: 2 },
-  { id: 'woodcutter', skillId: 'woodcutting', partner: 'blacksmith', icon: 'axe', sortOrder: 3 },
-  { id: 'fisherman', skillId: 'fishing', partner: 'herbalist', icon: 'fish', sortOrder: 4 },
-  { id: 'explorer', skillId: 'exploration', partner: 'fisherman', icon: 'compass-outline', sortOrder: 5 },
-  { id: 'herbalist', skillId: 'herbalism', partner: 'explorer', icon: 'sprout', sortOrder: 6 },
-  { id: 'scholar', skillId: null, partner: null, icon: 'book-open-page-variant', sortOrder: 7 },
-  { id: 'merchant', skillId: null, partner: null, icon: 'scale-balance', sortOrder: 8 },
-  { id: 'diplomat', skillId: null, partner: null, icon: 'handshake-outline', sortOrder: 9 },
-  { id: 'warrior', skillId: null, partner: null, icon: 'sword-cross', sortOrder: 10 },
+  { id: 'blacksmith', skillId: 'smithing', opensIn: null, partner: 'miner', icon: 'anvil', sortOrder: 1 },
+  { id: 'miner', skillId: 'mining', opensIn: null, partner: 'blacksmith', icon: 'pickaxe', sortOrder: 2 },
+  { id: 'woodcutter', skillId: 'woodcutting', opensIn: null, partner: 'blacksmith', icon: 'axe', sortOrder: 3 },
+  { id: 'fisherman', skillId: 'fishing', opensIn: null, partner: 'herbalist', icon: 'fish', sortOrder: 4 },
+  { id: 'explorer', skillId: 'exploration', opensIn: null, partner: 'fisherman', icon: 'compass-outline', sortOrder: 5 },
+  { id: 'herbalist', skillId: 'herbalism', opensIn: null, partner: 'explorer', icon: 'sprout', sortOrder: 6 },
+  { id: 'merchant', skillId: null, opensIn: '0.2', partner: null, icon: 'scale-balance', sortOrder: 7 },
+  { id: 'scholar', skillId: null, opensIn: '0.3', partner: null, icon: 'book-open-page-variant', sortOrder: 8 },
+  { id: 'diplomat', skillId: null, opensIn: '0.4', partner: null, icon: 'handshake-outline', sortOrder: 9 },
+  { id: 'warrior', skillId: null, opensIn: '0.5', partner: null, icon: 'sword-cross', sortOrder: 10 },
 ];
 
 /**

@@ -74,6 +74,8 @@ export interface PathDef {
   id: PathId;
   /** The skill this path masters, or null while that skill isn't in the game yet (not playable). */
   skillId: SkillId | null;
+  /** For a path that isn't playable yet: the app version that opens it ('0.2'). */
+  opensIn: string | null;
   /** Suggested secondary specialisation when this path is chosen. */
   partner: PathId | null;
   icon: IconName;

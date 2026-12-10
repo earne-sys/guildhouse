@@ -28,7 +28,7 @@ resource gathering, smithing and inventory, built on the foundations the rest of
   at 1; the profession goes to 99, the specialisation to 60, everything else to 40. Specialist
   work, professional titles (Novice to Legendary) and some Earned Words need the path, not just
   the level. Paths can be changed freely for 7 days; experience above a new limit is archived,
-  never lost. Warrior, Merchant, Scholar and Diplomat come in later versions.
+  never lost. Merchant (0.2), Scholar (0.3), Diplomat (0.4) and Warrior (0.5) open later.
 - **Timed activities on server time.** Choose 15 minutes to 10 hours; the activity runs on the
   server while the app is closed. Collect when it's done, or stop early and keep what's finished.
   Collecting is exactly-once: a double tap or a reconnect can never pay twice.
@@ -80,7 +80,7 @@ Later changes:
 | `npx expo start` | Start the app (Expo Go, browser, emulators) |
 | `npm run local` | Local backend on port 54321 (data kept in `.local-db/`; delete it to start over) |
 | `npm run content` | Regenerate `supabase/seed.sql`, `supabase/setup.sql` and the content version |
-| `npm test` | 59 tests: content integrity, game rules, paths and security on a real Postgres |
+| `npm test` | 60 tests: content integrity, game rules, paths and security on a real Postgres |
 | `npm run typecheck` | TypeScript for the app and for the Node tools |
 | `npm run check` | All of the above; run it before every pull request |
 
@@ -127,18 +127,18 @@ src/i18n/         translations                     docs/                 guides 
 
 ## Roadmap
 
-| Version | Milestone | Status |
-|---|---|---|
-| **App 0.1 · Prototype** | Character creation, professions and paths, gathering, inventory | **in progress** |
-| App 0.2 · The Founding | Guild creation and settlement construction | |
-| App 0.3 · The Tavern | Earned Words, character interactions, social discovery | |
-| App 0.4 · The Fellowship | Diplomacy, tavern visits, alliances | |
-| App 0.5 · The Frontier | World map, territorial ownership, expansion | |
-| App 0.6 · The Age of Banners | Guild warfare, combat probability, strategic preparation | |
-| App 0.7 · The Fall | Homeland destruction, refugees, executions, permadeath | |
-| App 0.8 · The Legacy | Dynasties, succession, historical memories, restoration (dynasties are already recorded) | |
-| App 0.9 · Beta | Balancing, testing, optimisation, monetisation | |
-| App 1.0 · The First Age | Official iOS and Android release | |
+| Version | Milestone | New paths | Status |
+|---|---|---|---|
+| **App 0.1 · Prototype** | Individual progression: character creation, professions and paths, gathering, inventory | Blacksmith, Miner, Woodcutter, Fisherman, Explorer, Herbalist | **in progress** |
+| App 0.2 · The Founding | Guild creation and settlement construction; guild economy and trading | Merchant | |
+| App 0.3 · The Tavern | Earned Words, character interactions, social discovery; libraries and research | Scholar | |
+| App 0.4 · The Fellowship | Diplomacy, tavern visits, alliances | Diplomat | |
+| App 0.5 · The Frontier | World map, territorial ownership, expansion; individual combat | Warrior | |
+| App 0.6 · The Age of Banners | Guild warfare, combat probability, strategic preparation | | |
+| App 0.7 · The Fall | Homeland destruction, refugees, executions, permadeath | | |
+| App 0.8 · The Legacy | Dynasties, succession, historical memories, restoration (dynasties are already recorded) | | |
+| App 0.9 · Beta | Balancing, testing, optimisation, monetisation | | |
+| App 1.0 · The First Age | Official iOS and Android release | | |
 
 All names, art and lore are original placeholders. Working names from the GDD still need the
 trademark and store review it describes (ch. 3) before release.

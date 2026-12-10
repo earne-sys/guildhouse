@@ -161,6 +161,17 @@ describe('paths and mastery limits', () => {
     expect(paths.filter((p) => !p.skillId).map((p) => p.id).sort()).toEqual(['diplomat', 'merchant', 'scholar', 'warrior']);
   });
 
+  it('opens one new path per version from 0.2 to 0.5, in roadmap order', () => {
+    for (const p of paths) expect(p.opensIn === null, p.id).toBe(p.skillId !== null);
+    const later = paths.filter((p) => p.opensIn !== null).sort((a, b) => a.sortOrder - b.sortOrder);
+    expect(later.map((p) => [p.id, p.opensIn])).toEqual([
+      ['merchant', '0.2'],
+      ['scholar', '0.3'],
+      ['diplomat', '0.4'],
+      ['warrior', '0.5'],
+    ]);
+  });
+
   it('keeps the limits in order and within the skills', () => {
     const { primary, secondary, general, freeChangeSeconds } = config.mastery;
     expect(primary).toBeGreaterThan(secondary);

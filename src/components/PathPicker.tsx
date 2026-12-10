@@ -133,7 +133,7 @@ function PathCard({ path, selected, onPress }: { path: PathDef; selected: boolea
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled: !playable }}
-      accessibilityLabel={playable ? `${name}. ${pathFocus(path.id)}` : `${name}. ${t('pathScreen.comingLater')}`}
+      accessibilityLabel={`${name}. ${playable ? pathFocus(path.id) : t('pathScreen.opensIn', { version: path.opensIn })}`}
       disabled={!playable}
       onPress={onPress}
       style={({ pressed }) => [styles.card, selected && styles.cardSelected, !playable && styles.cardLocked, pressed && styles.pressed]}
@@ -150,7 +150,7 @@ function PathCard({ path, selected, onPress }: { path: PathDef; selected: boolea
         </T>
         {!playable ? <Icon name="lock-outline" size={16} color={colors.locked} /> : null}
       </View>
-      <T v="caption">{playable ? pathFocus(path.id) : t('pathScreen.comingLater')}</T>
+      <T v="caption">{playable ? pathFocus(path.id) : t('pathScreen.opensIn', { version: path.opensIn })}</T>
     </Pressable>
   );
 }
