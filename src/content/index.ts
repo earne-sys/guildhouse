@@ -3,6 +3,7 @@ import { ACTIONS } from './actions';
 import { CONFIG } from './config';
 import { CONTRACTS } from './contracts';
 import { ITEMS } from './items';
+import { PATHS, RANKS } from './paths';
 import { REGIONS, SKILLS } from './skills';
 import type {
   AchievementDef,
@@ -10,8 +11,12 @@ import type {
   CraftActionDef,
   GatherActionDef,
   ItemDef,
+  PathDef,
+  PathId,
+  RankDef,
   SkillDef,
   SkillId,
+  SkillRole,
   WordsDef,
   ContractDef,
 } from './types';
@@ -26,6 +31,8 @@ export { CONFIG } from './config';
 export const CONTENT = {
   regions: REGIONS,
   skills: SKILLS,
+  paths: PATHS,
+  ranks: RANKS,
   items: ITEMS,
   actions: ACTIONS,
   contracts: CONTRACTS,
@@ -45,6 +52,7 @@ const skillsById = indexBy(SKILLS);
 const achievementsById = indexBy(ACHIEVEMENTS);
 const wordsById = indexBy(WORDS);
 const contractsById = indexBy(CONTRACTS);
+const pathsById = indexBy(PATHS);
 
 export const getItem = (id: string): ItemDef | undefined => itemsById.get(id);
 export const getAction = (id: string): ActionDef | undefined => actionsById.get(id);
@@ -52,6 +60,45 @@ export const getSkill = (id: string): SkillDef | undefined => skillsById.get(id)
 export const getAchievement = (id: string): AchievementDef | undefined => achievementsById.get(id);
 export const getWords = (id: string): WordsDef | undefined => wordsById.get(id);
 export const getContract = (id: string): ContractDef | undefined => contractsById.get(id);
+export const getPath = (id: string): PathDef | undefined => pathsById.get(id);
+
+// ---------------------------------------------------------------------------
+// Paths and mastery limits. The server enforces these (game_private.skill_role,
+// skill_cap); the app uses the same rules to explain them.
+// ---------------------------------------------------------------------------
+
+/** Paths a character can choose now, in display order. */
+export const playablePaths = (): PathDef[] => PATHS.filter((p) => p.skillId !== null);
+
+/** The path that masters a skill. */
+export const pathForSkill = (skillId: string): PathDef | undefined => PATHS.find((p) => p.skillId === skillId);
+
+/** What a skill is to a character with these paths. */
+export function roleFor(skillId: string, primary: PathId | string | null, secondary: PathId | string | null): SkillRole {
+  if (!primary) return 'unassigned';
+  if (getPath(primary)?.skillId === skillId) return 'primary';
+  if (secondary && getPath(secondary)?.skillId === skillId) return 'secondary';
+  return 'general';
+}
+
+/** The highest level a skill can reach in a role. */
+export function capFor(role: SkillRole, skillId: string): number {
+  const max = getSkill(skillId)?.maxLevel ?? 99;
+  const { primary, secondary, general } = CONFIG.mastery;
+  const cap = role === 'primary' ? primary : role === 'secondary' ? secondary : role === 'general' ? general : max;
+  return Math.min(cap, max);
+}
+
+/** The professional rank for a level of the primary profession. */
+export function rankFor(level: number): RankDef {
+  return [...RANKS].reverse().find((r) => level >= r.minLevel) ?? RANKS[0]!;
+}
+
+/** Whether a character with this role in the action's skill may do it (see ActionBase.specialist). */
+export function canDoSpecialist(action: ActionDef, role: SkillRole): boolean {
+  if (!action.specialist) return true;
+  return role === 'primary' || (action.specialist === 'any' && role === 'secondary');
+}
 
 export const actionsForSkill = (skillId: SkillId): ActionDef[] =>
   ACTIONS.filter((a) => a.skillId === skillId).sort((a, b) => a.sortOrder - b.sortOrder);

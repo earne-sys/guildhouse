@@ -8,6 +8,9 @@ export { callRpc, createDatabase, GameRpcError };
 
 export const PORTRAIT = { skin: 1, hair: 2, hairColor: 3, beard: 1, cloak: 4 };
 
+/** Paths for test characters: Blacksmith with Mining as specialisation, unless a test says otherwise. */
+export const PATHS = { p_primary_path: 'blacksmith', p_secondary_path: 'miner' };
+
 // Loose shapes: the zod schemas in src/api validate these strictly.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = any;
@@ -24,9 +27,18 @@ export async function newUser(db: PGlite): Promise<string> {
   return uid;
 }
 
-export async function newPlayer(db: PGlite, name = 'Thoren'): Promise<Player> {
+export async function newPlayer(
+  db: PGlite,
+  name = 'Thoren',
+  paths: { primary: string; secondary: string } = { primary: PATHS.p_primary_path, secondary: PATHS.p_secondary_path },
+): Promise<Player> {
   const uid = await newUser(db);
-  const state = await callRpc<Json>(db, uid, 'create_character', { p_name: name, p_portrait: PORTRAIT });
+  const state = await callRpc<Json>(db, uid, 'create_character', {
+    p_name: name,
+    p_portrait: PORTRAIT,
+    p_primary_path: paths.primary,
+    p_secondary_path: paths.secondary,
+  });
   return { uid, charId: state.character.id, state };
 }
 

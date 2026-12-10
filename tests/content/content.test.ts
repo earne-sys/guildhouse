@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  canDoSpecialist,
+  capFor,
   CONTENT,
   type Condition,
   estimateGather,
   getAchievement,
   getItem,
+  getPath,
   getSkill,
   levelForXp,
+  playablePaths,
+  rankFor,
+  roleFor,
   XP_TABLE,
 } from '../../src/content';
 import en from '../../src/i18n/en.json';
 import glyphs from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/MaterialCommunityIcons.json';
 
-const { skills, items, actions, contracts, achievements, words, config } = CONTENT;
+const { skills, paths, ranks, items, actions, contracts, achievements, words, config } = CONTENT;
 
 function unique(ids: string[]) {
   return new Set(ids).size === ids.length;
@@ -24,7 +30,7 @@ function lookup(path: string): unknown {
 }
 
 const COUNTER_PATTERNS: [RegExp, (m: RegExpMatchArray) => boolean][] = [
-  [/^(arrived|activities_total|contracts_fulfilled)$/, () => true],
+  [/^(arrived|activities_total|contracts_fulfilled|paths_chosen)$/, () => true],
   [/^gathered:(.+)$/, (m) => !!getItem(m[1]!)],
   [/^crafted:(.+)$/, (m) => !!getItem(m[1]!)],
   [/^gathered_category:(.+)$/, (m) => items.some((i) => i.category === m[1])],
@@ -54,6 +60,11 @@ function checkCondition(c: Condition, where: string) {
     case 'total_level':
       expect(c.gte).toBeGreaterThan(0);
       break;
+    case 'path':
+      expect(getPath(c.path)?.skillId, `${where}: path ${c.path} must be playable`).toBeTruthy();
+      break;
+    default:
+      throw new Error(`${where}: unknown condition ${JSON.stringify(c)}`);
   }
 }
 
@@ -65,6 +76,7 @@ describe('content integrity', () => {
     expect(unique(contracts.map((c) => c.id))).toBe(true);
     expect(unique(achievements.map((a) => a.id))).toBe(true);
     expect(unique(words.map((w) => w.id))).toBe(true);
+    expect(unique(paths.map((p) => p.id))).toBe(true);
   });
 
   it('references only things that exist', () => {
@@ -79,6 +91,10 @@ describe('content integrity', () => {
     for (const c of contracts) {
       expect(getItem(c.itemId), c.id).toBeDefined();
       expect(getSkill(c.skillId), c.id).toBeDefined();
+    }
+    for (const p of paths) {
+      if (p.skillId) expect(getSkill(p.skillId), p.id).toBeDefined();
+      if (p.partner) expect(getPath(p.partner)?.skillId, `${p.id} partner`).toBeTruthy();
     }
     for (const t of config.startingTools) expect(getItem(t)?.tool, t).toBeDefined();
     for (const i of items) if (i.tool) expect(getSkill(i.tool.useSkill), i.id).toBeDefined();
@@ -132,8 +148,82 @@ describe('content integrity', () => {
       ...skills.map((s) => s.icon),
       ...items.map((i) => i.icon),
       ...achievements.map((a) => a.icon),
+      ...paths.map((p) => p.icon),
     ];
     for (const n of names) expect(n in glyphs, n).toBe(true);
+  });
+});
+
+describe('paths and mastery limits', () => {
+  it('lets every skill be mastered by exactly one playable path', () => {
+    for (const s of skills) expect(paths.filter((p) => p.skillId === s.id), s.id).toHaveLength(1);
+    expect(playablePaths()).toHaveLength(6);
+    expect(paths.filter((p) => !p.skillId).map((p) => p.id).sort()).toEqual(['diplomat', 'merchant', 'scholar', 'warrior']);
+  });
+
+  it('keeps the limits in order and within the skills', () => {
+    const { primary, secondary, general, freeChangeSeconds } = config.mastery;
+    expect(primary).toBeGreaterThan(secondary);
+    expect(secondary).toBeGreaterThan(general);
+    expect(general).toBeGreaterThanOrEqual(1);
+    for (const s of skills) expect(primary, s.id).toBeLessThanOrEqual(s.maxLevel);
+    expect(freeChangeSeconds).toBeGreaterThan(0);
+  });
+
+  it('works out roles and limits like the server', () => {
+    expect(roleFor('smithing', 'blacksmith', 'miner')).toBe('primary');
+    expect(roleFor('mining', 'blacksmith', 'miner')).toBe('secondary');
+    expect(roleFor('fishing', 'blacksmith', 'miner')).toBe('general');
+    expect(roleFor('fishing', null, null)).toBe('unassigned');
+    expect(capFor('primary', 'smithing')).toBe(99);
+    expect(capFor('secondary', 'mining')).toBe(60);
+    expect(capFor('general', 'fishing')).toBe(40);
+    expect(capFor('unassigned', 'fishing')).toBe(99);
+  });
+
+  it('names ranks from Novice to Legendary', () => {
+    expect(ranks[0]!.minLevel).toBe(1);
+    for (let i = 1; i < ranks.length; i++) expect(ranks[i]!.minLevel).toBeGreaterThan(ranks[i - 1]!.minLevel);
+    expect(rankFor(1).id).toBe('novice');
+    expect(rankFor(19).id).toBe('apprentice');
+    expect(rankFor(20).id).toBe('craftsman');
+    expect(rankFor(98).id).toBe('grandmaster');
+    expect(rankFor(99).id).toBe('legendary');
+  });
+
+  it('keeps specialist work reachable for its specialists, and basic work open to all', () => {
+    for (const a of actions) {
+      if (!a.specialist) {
+        // Solo players can do every basic activity: nothing open to all needs more than a general skill.
+        expect(a.levelReq, a.id).toBeLessThanOrEqual(config.mastery.general);
+        continue;
+      }
+      const reach = a.specialist === 'primary' ? config.mastery.primary : config.mastery.secondary;
+      expect(a.levelReq, a.id).toBeLessThanOrEqual(reach);
+      expect(canDoSpecialist(a, 'primary')).toBe(true);
+      expect(canDoSpecialist(a, 'secondary')).toBe(a.specialist === 'any');
+      expect(canDoSpecialist(a, 'general')).toBe(false);
+    }
+    // Every playable path has some work of its own.
+    for (const p of playablePaths()) expect(actions.some((a) => a.skillId === p.skillId && a.specialist), p.id).toBe(true);
+  });
+
+  it('gives every playable path professional titles and words of its own', () => {
+    for (const p of playablePaths()) {
+      const titles = achievements.filter((a) => a.category === 'path' && a.id.startsWith(`path_${p.id}_`));
+      expect(titles.length, p.id).toBe(ranks.length - 1);
+      const own = words.filter((w) => JSON.stringify(w.conditions).includes(`"path_${p.id}_`));
+      expect(own.length, p.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('only sets total level milestones that can be reached', () => {
+    const { primary, secondary, general } = config.mastery;
+    const highest = primary + secondary + general * (skills.length - 2);
+    for (const a of achievements) {
+      const c = a.conditions;
+      if ('type' in c && c.type === 'total_level') expect(c.gte, a.id).toBeLessThanOrEqual(highest);
+    }
   });
 });
 
@@ -174,6 +264,9 @@ describe('english text', () => {
       if (typeof lookup(key) !== 'string') missing.push(key);
     };
     skills.forEach((s) => (need(`skills.${s.id}.name`), need(`skills.${s.id}.desc`)));
+    paths.forEach((p) => (need(`paths.${p.id}.name`), need(`paths.${p.id}.title`), need(`paths.${p.id}.focus`)));
+    playablePaths().forEach((p) => (need(`paths.${p.id}.pitch`), need(`paths.${p.id}.perk`)));
+    ranks.forEach((r) => need(`ranks.${r.id}`));
     items.forEach((i) => (need(`items.${i.id}.name`), need(`items.${i.id}.desc`), need(`itemCategories.${i.category}`)));
     actions.forEach((a) => (need(`actions.${a.id}.name`), need(`actions.${a.id}.place`)));
     achievements.forEach((a) => need(a.title.key));

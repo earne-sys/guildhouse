@@ -9,6 +9,28 @@
 
 export type SkillId = 'woodcutting' | 'mining' | 'fishing' | 'herbalism' | 'exploration' | 'smithing';
 
+/**
+ * A path is a profession a character chooses (Burak's specialisation design, 10 December 2026;
+ * for GDD 0.2). The six App 0.1 paths each master one existing skill; the other four arrive with
+ * their skills later.
+ */
+export type PathId =
+  | 'blacksmith'
+  | 'miner'
+  | 'woodcutter'
+  | 'fisherman'
+  | 'explorer'
+  | 'herbalist'
+  | 'warrior'
+  | 'merchant'
+  | 'scholar'
+  | 'diplomat';
+
+/** What a skill is to a character: their primary profession, secondary specialisation, or neither. */
+export type SkillRole = 'primary' | 'secondary' | 'general' | 'unassigned';
+
+export type RankId = 'novice' | 'apprentice' | 'craftsman' | 'expert' | 'master' | 'grandmaster' | 'legendary';
+
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythical' | 'historical';
 
 export type ToolSlot = 'axe' | 'pickaxe' | 'rod' | 'sickle';
@@ -23,6 +45,7 @@ export type ItemCategory =
   | 'currency'
   | 'map'
   | 'curio'
+  | 'gem'
   | 'bar'
   | 'tool';
 
@@ -47,9 +70,25 @@ export interface SkillDef {
   color: string;
 }
 
+export interface PathDef {
+  id: PathId;
+  /** The skill this path masters, or null while that skill isn't in the game yet (not playable). */
+  skillId: SkillId | null;
+  /** Suggested secondary specialisation when this path is chosen. */
+  partner: PathId | null;
+  icon: IconName;
+  sortOrder: number;
+}
+
+/** Professional ranks of a primary profession, by level (the "Apprentice" in "Apprentice Blacksmith"). */
+export interface RankDef {
+  id: RankId;
+  minLevel: number;
+}
+
 export interface ToolStats {
   slot: ToolSlot;
-  /** 0 = worn (starter), 1 = iron, 2 = steel. Higher tiers replace lower ones. */
+  /** 0 = worn (starter), 1 = iron, 2 = steel, 3 = fine steel. Higher tiers replace lower ones. */
   tier: number;
   /** Multiplies the time per attempt. 0.8 means 20% faster. */
   timeFactor: number;
@@ -101,6 +140,11 @@ interface ActionBase {
   seconds: number;
   /** XP per successful attempt (gather) or per craft. */
   xp: number;
+  /**
+   * Specialist work: 'primary' needs this skill as the character's primary profession; 'any'
+   * also allows it as their secondary specialisation. Absent: open to everyone.
+   */
+  specialist?: 'primary' | 'any';
   sortOrder: number;
 }
 
@@ -130,10 +174,13 @@ export type Condition =
   | { type: 'skill_level'; skill: SkillId; gte: number }
   | { type: 'total_level'; gte: number }
   | { type: 'counter'; key: string; gte: number }
-  | { type: 'achievement'; id: string };
+  | { type: 'achievement'; id: string }
+  /** The character follows this path: as primary profession, or (role 'any') primary or secondary. */
+  | { type: 'path'; path: PathId; role?: 'primary' | 'any' };
 
 export type AchievementCategory =
   | 'arrival'
+  | 'path'
   | 'skill'
   | 'total'
   | 'gathering'
@@ -203,4 +250,10 @@ export interface GameConfig {
   startingCoins: number;
   startingTools: string[];
   portraitOptions: PortraitOptions;
+  /**
+   * Mastery limits: the highest level a skill can reach as the character's primary profession,
+   * secondary specialisation or a general skill, and how long after choosing a path it can be
+   * changed freely (the first stage of "The Calling").
+   */
+  mastery: { primary: number; secondary: number; general: number; freeChangeSeconds: number };
 }

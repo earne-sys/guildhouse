@@ -1,7 +1,20 @@
-import { skillAchievementId } from './achievements';
-import type { Condition, WordsDef } from './types';
+import { pathRankAchievementId, skillAchievementId } from './achievements';
+import type { Condition, PathId, RankId, WordsDef, WordsTone } from './types';
 
 const achievement = (id: string): Condition => ({ type: 'achievement', id });
+
+/**
+ * Profession-exclusive words: only a character whose primary profession is the path, at that
+ * rank, can say these. A Miner with Smithing 20 has earned the skill, not the title.
+ */
+const pathWords = (
+  id: string,
+  path: PathId,
+  rank: RankId,
+  tone: WordsTone,
+  rarity: WordsDef['rarity'],
+  sortOrder: number,
+): WordsDef => ({ id, tone, rarity, conditions: achievement(pathRankAchievementId(path, rank)), sortOrder });
 
 /**
  * Earned Words (GDD ch. 10): lines a character may speak only because of what
@@ -33,6 +46,23 @@ export const WORDS: WordsDef[] = [
   { id: 'river_secrets', tone: 'mysterious', rarity: 'rare', conditions: achievement('fish_1000'), sortOrder: 22 },
   { id: 'golden_fish', tone: 'proud', rarity: 'epic', conditions: achievement('golden_riverfish'), sortOrder: 23 },
   { id: 'older_than_us', tone: 'mysterious', rarity: 'uncommon', conditions: achievement('first_curio'), sortOrder: 24 },
+  { id: 'too_good_for_fire', tone: 'mysterious', rarity: 'rare', conditions: achievement('first_heartwood'), sortOrder: 25 },
+  { id: 'red_stone', tone: 'mysterious', rarity: 'rare', conditions: achievement('first_garnet'), sortOrder: 26 },
   { id: 'mostly_works', tone: 'humble', rarity: 'common', conditions: achievement('first_tool'), sortOrder: 30 },
   { id: 'chores_done', tone: 'humble', rarity: 'uncommon', conditions: achievement('contracts_10'), sortOrder: 31 },
+  { id: 'struck_right', tone: 'proud', rarity: 'rare', conditions: achievement('first_fine_tool'), sortOrder: 32 },
+  // Apprentice: the first professional title
+  pathWords('anvil_patience', 'blacksmith', 'apprentice', 'wise', 'uncommon', 40),
+  pathWords('seam_story', 'miner', 'apprentice', 'humorous', 'uncommon', 41),
+  pathWords('trees_by_name', 'woodcutter', 'apprentice', 'humorous', 'uncommon', 42),
+  pathWords('river_decides', 'fisherman', 'apprentice', 'wise', 'uncommon', 43),
+  pathWords('other_side', 'explorer', 'apprentice', 'proud', 'uncommon', 44),
+  pathWords('which_leaf', 'herbalist', 'apprentice', 'wise', 'uncommon', 45),
+  // Craftsman
+  pathWords('iron_and_time', 'blacksmith', 'craftsman', 'proud', 'rare', 46),
+  pathWords('ring_of_the_pick', 'miner', 'craftsman', 'proud', 'rare', 47),
+  pathWords('honest_axe', 'woodcutter', 'craftsman', 'wise', 'rare', 48),
+  pathWords('fish_and_stories', 'fisherman', 'craftsman', 'humorous', 'rare', 49),
+  pathWords('corrected_maps', 'explorer', 'craftsman', 'proud', 'rare', 50),
+  pathWords('meadow_and_an_hour', 'herbalist', 'craftsman', 'proud', 'rare', 51),
 ];

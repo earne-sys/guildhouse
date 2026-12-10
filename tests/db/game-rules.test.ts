@@ -12,6 +12,7 @@ import {
   type Json,
   newPlayer,
   newUser,
+  PATHS,
   PORTRAIT,
   rpc,
   setLevel,
@@ -35,13 +36,13 @@ describe('character creation', () => {
     expect(state.skills).toHaveLength(6);
     expect(state.skills.every((s: Json) => s.level === 1 && s.xp === 0)).toBe(true);
     expect(state.contracts).toHaveLength(CONFIG.contractSlots);
-    expect(state.achievements.map((a: Json) => a.id)).toEqual(['arrived']);
+    expect(state.achievements.map((a: Json) => a.id)).toEqual(['arrived', 'chose_path']);
     expect(state.activity).toBeNull();
   });
 
   it('allows one living character per account', async () => {
     const { uid } = await newPlayer(db);
-    await expectError(rpc(db, uid, 'create_character', { p_name: 'Again', p_portrait: PORTRAIT }), 'CHARACTER_EXISTS');
+    await expectError(rpc(db, uid, 'create_character', { p_name: 'Again', p_portrait: PORTRAIT, ...PATHS }), 'CHARACTER_EXISTS');
   });
 
   it('returns no character before creation', async () => {
@@ -54,11 +55,11 @@ describe('character creation', () => {
   it('validates names', async () => {
     for (const bad of ['A', 'Thoren the Unbelievably Long', 'Th0ren', 'Thor!', 'Two  Spaces', '   ', 'x_y']) {
       const uid = await newUser(db);
-      await expectError(rpc(db, uid, 'create_character', { p_name: bad, p_portrait: PORTRAIT }), 'BAD_NAME');
+      await expectError(rpc(db, uid, 'create_character', { p_name: bad, p_portrait: PORTRAIT, ...PATHS }), 'BAD_NAME');
     }
     for (const good of ["O'Brien", 'Anne-Marie', 'Zofia Łęcka', 'Şükrü Ağaoğlu', '  Elara  ']) {
       const uid = await newUser(db);
-      const s = await rpc(db, uid, 'create_character', { p_name: good, p_portrait: PORTRAIT });
+      const s = await rpc(db, uid, 'create_character', { p_name: good, p_portrait: PORTRAIT, ...PATHS });
       expect(s.character.name).toBe(good.trim());
     }
   });
@@ -67,7 +68,7 @@ describe('character creation', () => {
     const cases = [{ ...PORTRAIT, skin: 99 }, { ...PORTRAIT, hair: 1.5 }, { skin: 1 }, { ...PORTRAIT, cloak: -1 }, null];
     for (const portrait of cases) {
       const uid = await newUser(db);
-      await expectError(rpc(db, uid, 'create_character', { p_name: 'Elara', p_portrait: portrait }), 'BAD_PORTRAIT');
+      await expectError(rpc(db, uid, 'create_character', { p_name: 'Elara', p_portrait: portrait, ...PATHS }), 'BAD_PORTRAIT');
     }
   });
 });
