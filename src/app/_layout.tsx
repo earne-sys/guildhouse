@@ -54,6 +54,7 @@ export default function RootLayout() {
               <Stack.Screen name="setup" />
               <Stack.Screen name="welcome" />
               <Stack.Screen name="create-character" />
+              <Stack.Screen name="choose-path" />
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="result" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             </Stack>

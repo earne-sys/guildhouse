@@ -17,6 +17,7 @@ export default function TabsLayout() {
   if (!ready) return <Loading />;
   if (!session) return <Redirect href="/welcome" />;
   if (state.data && !state.data.character) return <Redirect href="/create-character" />;
+  if (state.data?.character && state.data.character.primary_path === null) return <Redirect href="/choose-path" />;
 
   const icon = (name: string, locked = false) =>
     function TabIcon({ color, size }: { color: ColorValue; size: number }) {

@@ -7,6 +7,7 @@ import type { Portrait as PortraitData } from '@/api/schemas';
 import { Button } from '@/components/Button';
 import { ErrorText, Loading } from '@/components/misc';
 import { Panel } from '@/components/Panel';
+import { type PathChoice, PathPicker } from '@/components/PathPicker';
 import { BEARD_STYLES, CLOAK, HAIR_COLOR, HAIR_STYLES, Portrait, SKIN } from '@/components/Portrait';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
@@ -32,6 +33,9 @@ export default function CreateCharacter() {
   const create = useCreateCharacter();
   const [portrait, setPortrait] = useState<PortraitData>(randomPortrait);
   const [name, setName] = useState('');
+  // Two steps: who you are, then your path ("Every legacy begins with a choice").
+  const [step, setStep] = useState<'who' | 'path'>('who');
+  const [paths, setPaths] = useState<PathChoice>({ primary: null, secondary: null });
 
   if (!ready) return <Loading />;
   if (!session) return <Redirect href="/welcome" />;
@@ -39,6 +43,39 @@ export default function CreateCharacter() {
 
   const set = (key: Key, value: number) => setPortrait((p) => ({ ...p, [key]: value }));
   const problem = nameProblem(name);
+
+  if (step === 'path') {
+    const { primary, secondary } = paths;
+    return (
+      <Screen edges={['top', 'bottom']}>
+        <View style={styles.pathHead}>
+          <Portrait portrait={portrait} size={72} />
+          <View style={styles.flex}>
+            <T v="title">{t('pathScreen.title')}</T>
+            <T v="muted">{t('pathScreen.subtitle')}</T>
+          </View>
+        </View>
+
+        <PathPicker value={paths} onChange={setPaths} />
+
+        <ErrorText error={create.error} />
+        <Button
+          title={t('create.begin')}
+          icon="flag-variant-outline"
+          disabled={!primary || !secondary}
+          loading={create.isPending}
+          onPress={() => {
+            if (!primary || !secondary) return;
+            create.mutate(
+              { name: name.trim(), portrait, primaryPath: primary, secondaryPath: secondary },
+              { onSuccess: () => router.replace('/adventure') },
+            );
+          }}
+        />
+        <Button title={t('pathScreen.back')} variant="ghost" icon="arrow-left" onPress={() => setStep('who')} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -84,16 +121,7 @@ export default function CreateCharacter() {
         </T>
       </Panel>
 
-      <ErrorText error={create.error} />
-      <Button
-        title={t('create.begin')}
-        icon="flag-variant-outline"
-        disabled={!!problem}
-        loading={create.isPending}
-        onPress={() =>
-          create.mutate({ name: name.trim(), portrait }, { onSuccess: () => router.replace('/adventure') })
-        }
-      />
+      <Button title={t('pathScreen.next')} icon="arrow-right" disabled={!!problem} onPress={() => setStep('path')} />
     </Screen>
   );
 }
@@ -142,6 +170,8 @@ function Choices({ label, options, value, onChange }: { label: string; options: 
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  pathHead: { flexDirection: 'row', alignItems: 'center', gap: space(4) },
   preview: { alignItems: 'center', gap: space(1) },
   group: { gap: space(2) },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },

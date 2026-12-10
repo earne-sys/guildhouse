@@ -24,6 +24,14 @@ export const CharacterSchema = z.object({
   created_at: z.string(),
   day: z.number().int(),
   chosen_words: z.string().nullable(),
+  /** The path (profession) and secondary specialisation. null only for characters from before paths. */
+  primary_path: z.string().nullable(),
+  secondary_path: z.string().nullable(),
+  path_chosen_at: z.string().nullable(),
+  /** Until this moment the paths may be changed freely. */
+  path_free_until: z.string().nullable(),
+  dynasty_id: z.string(),
+  generation: z.number().int(),
 });
 
 export const SkillStateSchema = z.object({
@@ -31,8 +39,13 @@ export const SkillStateSchema = z.object({
   level: z.number().int(),
   xp: z.number(),
   level_xp: z.number(),
-  /** null at the maximum level */
+  /** null at the character's limit for this skill */
   next_level_xp: z.number().nullable(),
+  /** What the skill is to this character; it sets the limit (cap). */
+  role: z.enum(['primary', 'secondary', 'general', 'unassigned']),
+  cap: z.number().int(),
+  /** Experience above the current limit, kept from an earlier path. */
+  archived_xp: z.number(),
 });
 export type SkillState = z.infer<typeof SkillStateSchema>;
 
@@ -118,6 +131,9 @@ export const ClaimResultSchema = z.object({
   auto_equipped: z.array(z.object({ slot: z.string(), item_id: z.string(), instance_id: z.string() })),
   finds: z.array(z.object({ item: z.string(), qty: z.number(), first: z.boolean() })),
   xp: z.number(),
+  /** Experience beyond the skill's limit, which was not gained (absent in results from before paths). */
+  xp_over_cap: z.number().default(0),
+  cap: z.number().nullable().default(null),
   level_from: z.number(),
   level_to: z.number(),
   achievements: z.array(z.string()),

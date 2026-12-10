@@ -12,17 +12,20 @@ import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
 import {
   attemptSeconds,
+  canDoSpecialist,
   CONFIG,
   type CraftActionDef,
   estimateGather,
   type GatherActionDef,
   getAction,
   getItem,
+  getSkill,
   maxCraftable,
+  pathForSkill,
   successChance,
 } from '@/content';
 import { formatDuration, formatNumber, formatPercent } from '@/lib/format';
-import { actionName, actionPlace, itemName, skillName } from '@/lib/text';
+import { actionName, actionPlace, itemName, pathName, skillName } from '@/lib/text';
 import { useGameState, useStartActivity } from '@/state/game';
 import { colors, radius, space } from '@/theme';
 
@@ -46,8 +49,15 @@ export default function ActionScreen() {
   }
   if (!state?.character) return <Loading />;
 
-  const level = state.skills.find((s) => s.id === action.skillId)?.level ?? 1;
-  const locked = level < action.levelReq;
+  const skill = state.skills.find((s) => s.id === action.skillId);
+  const level = skill?.level ?? 1;
+  // Specialist work needs the specialisation, not merely the level (the server checks it too).
+  const specialistPath = action.specialist ? pathForSkill(action.skillId) : undefined;
+  const notSpecialist = !canDoSpecialist(action, skill?.role ?? 'general');
+  const tooLow = level < action.levelReq;
+  const locked = tooLow || notSpecialist;
+  // At a limit below the skill's maximum: finds still come, experience doesn't.
+  const atLimit = !!skill && skill.next_level_xp === null && skill.cap < (getSkill(action.skillId)?.maxLevel ?? 99);
 
   return (
     <Screen edges={[]}>
@@ -57,13 +67,32 @@ export default function ActionScreen() {
         <View style={styles.flex}>
           <T v="title">{actionName(action.id)}</T>
           <T v="muted">{actionPlace(action.id)}</T>
+          {specialistPath ? (
+            <T v="caption" style={{ color: colors.gold }}>
+              ✦ {t('profession.specialistShort', { path: pathName(specialistPath.id) })}
+            </T>
+          ) : null}
         </View>
       </View>
 
-      {locked ? (
+      {notSpecialist && specialistPath ? (
+        <Panel>
+          <T v="body">
+            {t(action.specialist === 'primary' ? 'profession.specialistPrimary' : 'profession.specialistAny', {
+              path: pathName(specialistPath.id),
+            })}
+          </T>
+        </Panel>
+      ) : tooLow ? (
         <Panel>
           <T v="body">{t('common.requires', { skill: skillName(action.skillId), level: action.levelReq })}</T>
           <T v="caption">{t('action.currentLevel', { level })}</T>
+        </Panel>
+      ) : null}
+
+      {atLimit && !locked && skill ? (
+        <Panel>
+          <T v="caption">{t('profession.atLimitNote', { skill: skillName(action.skillId), cap: skill.cap })}</T>
         </Panel>
       ) : null}
 

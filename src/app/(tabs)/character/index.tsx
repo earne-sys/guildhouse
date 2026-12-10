@@ -12,21 +12,25 @@ import { Screen } from '@/components/Screen';
 import { SkillRow } from '@/components/SkillRow';
 import { T } from '@/components/T';
 import { CONTENT_VERSION } from '@/content';
-import { formatNumber } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { regionName, wordsText } from '@/lib/text';
+import { pathName, professionTitle, regionName, wordsText } from '@/lib/text';
+import { useServerNow } from '@/state/clock';
 import { useGameState } from '@/state/game';
 import { colors, space } from '@/theme';
 
 export default function CharacterScreen() {
   const { t } = useTranslation();
   const { data: state, error, refetch, isFetching } = useGameState();
+  const now = useServerNow(60_000);
 
   if (error) return <ErrorScreen error={error} onRetry={() => void refetch()} />;
   if (!state?.character) return <Loading />;
 
   const c = state.character;
   const totalLevel = state.skills.reduce((sum, s) => sum + s.level, 0);
+  const professionLevel = state.skills.find((s) => s.role === 'primary')?.level ?? 1;
+  const canChangePath = !!c.path_free_until && now < Date.parse(c.path_free_until);
 
   return (
     <Screen onRefresh={() => void refetch()} refreshing={isFetching}>
@@ -35,6 +39,12 @@ export default function CharacterScreen() {
           <Portrait portrait={c.portrait} size={96} />
           <View style={styles.headerText}>
             <T v="title">{c.name}</T>
+            {c.primary_path ? (
+              <T v="subheading" style={{ color: colors.gold }}>
+                {professionTitle(c.primary_path, professionLevel)}
+              </T>
+            ) : null}
+            {c.secondary_path ? <T v="caption">{t('profession.specialisation', { path: pathName(c.secondary_path) })}</T> : null}
             <T v="muted">{t('character.dayIn', { day: c.day, region: regionName(c.region_id) })}</T>
           </View>
         </View>
@@ -62,6 +72,14 @@ export default function CharacterScreen() {
       </Panel>
 
       <View style={styles.links}>
+        {canChangePath ? (
+          <LinkRow
+            href="/choose-path"
+            icon="swap-horizontal"
+            title={t('profession.change')}
+            detail={t('profession.changeDetail', { date: formatDate(c.path_free_until!) })}
+          />
+        ) : null}
         <LinkRow href="/character/inventory" icon="bag-personal-outline" title={t('inventory.title')} detail={t('character.inventoryDetail')} />
         <LinkRow
           href="/character/words"
