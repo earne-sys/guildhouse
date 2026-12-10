@@ -2707,11 +2707,815 @@ revoke execute on function public.choose_path(text, text) from public, anon;
 grant execute on function public.create_character(text, jsonb, text, text) to authenticated;
 grant execute on function public.choose_path(text, text) to authenticated;
 
+-- ===== migrations/20261210000500_titles_schema.sql =====
+
+-- The Guildhouse · App 0.1 · titles: schema
+--
+-- Profession Title System (10 December 2026). Three categories of title:
+--   profession  from active skill levels: 15 milestones per profession (1, 10, 20 … 95, 99);
+--   historical  from verified deeds; a first-ever title goes to one character per world;
+--   political   from appointments (later versions).
+-- A title is a name, never a permission: authority, military command and territory will come
+-- from appointments, never from a title. ("Royal Envoy" is skill, not an appointment.)
+--
+-- Content: public.titles (src/content/titles.ts). History, append-only:
+--   public.character_titles  every title a character has ever earned, kept after a profession
+--                            change (the current title is worked out from active levels);
+--   public.world_firsts      one row per first-ever title per world; the primary key makes the
+--                            claim atomic.
+
+create table public.titles (
+  id text primary key,
+  category text not null check (category in ('profession', 'historical', 'political')),
+  -- Profession titles: the profession (path) and the level from which the title applies.
+  path_id text references public.paths (id),
+  min_level int check (min_level between 1 and 200),
+  -- Text by id: the app shows the name from its translations (titles.<id>).
+  name_key text not null,
+  rarity text not null check (rarity in ('common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'ascendant')),
+  introduced_in text not null,
+  enabled boolean not null default false,
+  world_first boolean not null default false,
+  -- Historical titles: the condition language of achievements (game_private.check_condition).
+  conditions jsonb,
+  sort_order int not null default 0,
+  check (category <> 'profession' or (path_id is not null and min_level is not null)),
+  check (category <> 'historical' or conditions is not null),
+  unique (path_id, min_level)
+);
+
+create table public.character_titles (
+  character_id uuid not null references public.characters (id) on delete cascade,
+  title_id text not null references public.titles (id),
+  unlocked_at timestamptz not null default now(),
+  -- Profession titles: the skill's active level and its role when the title was first earned.
+  level int,
+  role text,
+  event_id uuid not null references public.events (id),
+  evidence_event_id uuid references public.events (id),
+  primary key (character_id, title_id)
+);
+
+create trigger character_titles_immutable before update on public.character_titles
+  for each row execute function game_private.forbid_update();
+
+create table public.world_firsts (
+  world_id text not null,
+  title_id text not null references public.titles (id),
+  character_id uuid not null references public.characters (id) on delete cascade,
+  claimed_at timestamptz not null default now(),
+  event_id uuid not null references public.events (id),
+  primary key (world_id, title_id)
+);
+
+create trigger world_firsts_immutable before update on public.world_firsts
+  for each row execute function game_private.forbid_update();
+
+-- A player may hide their titles from others. Nobody else sees a character yet (App 0.3), but
+-- the choice is stored now so that later versions respect it.
+alter table public.characters add column titles_hidden boolean not null default false;
+
+-- Achievements that are no longer awarded, kept for the characters who earned them (the first
+-- rank ladder, replaced by profession titles).
+alter table public.achievements add column retired boolean not null default false;
+
+-- ===== migrations/20261210000600_titles_security.sql =====
+
+-- The Guildhouse · App 0.1 · titles: security
+--
+-- Same rules as before: players read content and their own rows, and nobody writes directly.
+
+alter table public.titles enable row level security;
+create policy "content is readable" on public.titles
+  for select to authenticated
+  using (true);
+
+alter table public.character_titles enable row level security;
+create policy "own rows" on public.character_titles
+  for select to authenticated
+  using (character_id in (select c.id from public.characters c where c.account_id = (select auth.uid())));
+
+-- Strangers stay strangers (design rule 5): a player sees only their own first-ever titles.
+alter table public.world_firsts enable row level security;
+create policy "own rows" on public.world_firsts
+  for select to authenticated
+  using (character_id in (select c.id from public.characters c where c.account_id = (select auth.uid())));
+
+revoke insert, update, delete, truncate on public.titles, public.character_titles, public.world_firsts from anon, authenticated;
+revoke all on public.titles, public.character_titles, public.world_firsts from anon;
+
+-- ===== migrations/20261210000700_titles_game_rules.sql =====
+
+-- The Guildhouse · App 0.1 · titles: rules
+--
+-- The server decides every title:
+--   * a profession title is held from its milestone level until the next one, by the skill's
+--     active level; only a primary profession holds titles above game_config 'titles'
+--     .primary_only_above (60), and the mastery limits already stop general skills at 40 and
+--     secondary specialisations at 60;
+--   * game_private.evaluate_titles records each newly held title once (primary key), with a
+--     'title.unlocked' event for the chronicle; several milestones crossed by one reward are all
+--     recorded; starting titles (level 1) share the event that caused them;
+--   * first-ever historical titles are claimed atomically, one character per world, and only in
+--     a persistent world (game_config 'world_persistent').
+-- Titles are evaluated inside evaluate_progress, before (and apart from) achievements and Earned
+-- Words, so every action that can change them checks them.
+
+-- ---------------------------------------------------------------------------
+-- Helpers
+-- ---------------------------------------------------------------------------
+
+-- Whether a skill in this role may hold a profession title at this level.
+create function game_private.title_allowed(p_role text, p_min_level int)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select p_min_level <= coalesce((game_private.config('titles') ->> 'primary_only_above')::int, 60)
+         or p_role = 'primary'
+$$;
+
+-- The profession titles a character holds now, from active levels and roles. Titles of
+-- professions that can't be chosen yet, or that are switched off, are never held.
+create function game_private.held_profession_titles(p_char uuid)
+returns table (title_id text, skill_id text, path_id text, min_level int, active_level int, role text)
+language sql
+stable
+set search_path = ''
+as $$
+  select t.id, cs.skill_id, t.path_id, t.min_level, cs.level, r.role
+  from public.titles t
+  join public.paths p on p.id = t.path_id and p.playable
+  join public.character_skills cs on cs.character_id = p_char and cs.skill_id = p.skill_id
+  cross join lateral (select game_private.skill_role(p_char, cs.skill_id) as role) r
+  where t.category = 'profession'
+    and t.enabled
+    and t.min_level <= cs.level
+    and game_private.title_allowed(r.role, t.min_level)
+$$;
+
+-- A skill's current profession title (null if it has none).
+create function game_private.current_title(p_char uuid, p_skill text)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select h.title_id
+  from game_private.held_profession_titles(p_char) h
+  where h.skill_id = p_skill
+  order by h.min_level desc
+  limit 1
+$$;
+
+-- Records every title the character holds now but has never held before, and returns their ids.
+create function game_private.evaluate_titles(p_char uuid, p_evidence uuid)
+returns text[]
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_new text[] := '{}';
+  v_event uuid;
+  v_world text := game_private.config('world_id') #>> '{}';
+  r record;
+begin
+  -- Profession titles, lowest milestones first.
+  for r in
+    select h.title_id, h.skill_id, h.path_id, h.min_level, h.active_level, h.role, t.rarity
+    from game_private.held_profession_titles(p_char) h
+    join public.titles t on t.id = h.title_id
+    where not exists (select 1 from public.character_titles ct
+                      where ct.character_id = p_char and ct.title_id = h.title_id)
+    order by h.min_level, t.sort_order, t.id
+  loop
+    if r.min_level <= 1 and p_evidence is not null then
+      v_event := p_evidence;  -- a starting title: no entry of its own in the chronicle
+    else
+      v_event := game_private.record_event(p_char, 'title.unlocked', jsonb_build_object(
+        'title', r.title_id, 'category', 'profession', 'path', r.path_id, 'skill', r.skill_id,
+        'milestone', r.min_level, 'level', r.active_level, 'role', r.role, 'rarity', r.rarity,
+        'evidence', p_evidence));
+    end if;
+    insert into public.character_titles (character_id, title_id, level, role, event_id, evidence_event_id)
+    values (p_char, r.title_id, r.active_level, r.role, v_event, p_evidence);
+    v_new := v_new || r.title_id;
+  end loop;
+
+  -- Historical titles that any character can earn.
+  for r in
+    select t.id, t.rarity, t.conditions
+    from public.titles t
+    where t.category = 'historical' and t.enabled and not t.world_first and t.conditions is not null
+      and not exists (select 1 from public.character_titles ct
+                      where ct.character_id = p_char and ct.title_id = t.id)
+    order by t.sort_order, t.id
+  loop
+    continue when not game_private.check_condition(p_char, r.conditions);
+    v_event := game_private.record_event(p_char, 'title.unlocked', jsonb_build_object(
+      'title', r.id, 'category', 'historical', 'rarity', r.rarity, 'evidence', p_evidence));
+    insert into public.character_titles (character_id, title_id, event_id, evidence_event_id)
+    values (p_char, r.id, v_event, p_evidence);
+    v_new := v_new || r.id;
+  end loop;
+
+  -- First-ever titles: one character per persistent world. If someone else claims it first,
+  -- the unique key refuses and everything in the block (event included) is undone.
+  if coalesce((game_private.config('world_persistent'))::boolean, false) then
+    for r in
+      select t.id, t.rarity, t.conditions
+      from public.titles t
+      where t.category = 'historical' and t.enabled and t.world_first and t.conditions is not null
+        and not exists (select 1 from public.world_firsts w where w.world_id = v_world and w.title_id = t.id)
+      order by t.sort_order, t.id
+    loop
+      continue when not game_private.check_condition(p_char, r.conditions);
+      begin
+        v_event := game_private.record_event(p_char, 'title.unlocked', jsonb_build_object(
+          'title', r.id, 'category', 'historical', 'world_first', true, 'world', v_world,
+          'rarity', r.rarity, 'evidence', p_evidence));
+        insert into public.world_firsts (world_id, title_id, character_id, event_id)
+        values (v_world, r.id, p_char, v_event);
+        insert into public.character_titles (character_id, title_id, event_id, evidence_event_id)
+        values (p_char, r.id, v_event, p_evidence);
+        v_new := v_new || r.id;
+      exception when unique_violation then
+        null;
+      end;
+    end loop;
+  end if;
+
+  return v_new;
+end;
+$$;
+
+-- Titles are evaluated with every check of progress, before achievements and Earned Words.
+-- Retired achievements are no longer awarded.
+create or replace function game_private.evaluate_progress(p_char uuid, p_evidence uuid)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_new_achievements text[] := '{}';
+  v_new_words text[] := '{}';
+  v_new_titles text[];
+  v_changed boolean := true;
+  v_pass int := 0;
+  v_event uuid;
+  r record;
+begin
+  -- Titles first, judged on their own rules (separately from achievements and Earned Words).
+  v_new_titles := game_private.evaluate_titles(p_char, p_evidence);
+
+  -- Achievements can depend on other achievements, so repeat until stable.
+  while v_changed and v_pass < 5 loop
+    v_changed := false;
+    v_pass := v_pass + 1;
+    for r in
+      select a.id, a.category, a.rarity, a.conditions
+      from public.achievements a
+      where not a.retired
+        and not exists (select 1 from public.character_achievements ca
+                        where ca.character_id = p_char and ca.achievement_id = a.id)
+      order by a.sort_order, a.id
+    loop
+      if game_private.check_condition(p_char, r.conditions) then
+        v_event := game_private.record_event(p_char, 'achievement.unlocked',
+          jsonb_build_object('achievement', r.id, 'category', r.category, 'rarity', r.rarity, 'evidence', p_evidence));
+        insert into public.character_achievements (character_id, achievement_id, event_id, evidence_event_id)
+        values (p_char, r.id, v_event, p_evidence);
+        v_new_achievements := v_new_achievements || r.id;
+        v_changed := true;
+      end if;
+    end loop;
+  end loop;
+
+  for r in
+    select w.id, w.tone, w.rarity, w.conditions
+    from public.word_templates w
+    where not exists (select 1 from public.character_words cw
+                      where cw.character_id = p_char and cw.template_id = w.id)
+    order by w.sort_order, w.id
+  loop
+    if game_private.check_condition(p_char, r.conditions) then
+      v_event := game_private.record_event(p_char, 'words.earned',
+        jsonb_build_object('words', r.id, 'tone', r.tone, 'rarity', r.rarity, 'evidence', p_evidence));
+      insert into public.character_words (character_id, template_id, event_id)
+      values (p_char, r.id, v_event);
+      v_new_words := v_new_words || r.id;
+    end if;
+  end loop;
+
+  return jsonb_build_object('achievements', to_jsonb(v_new_achievements), 'words', to_jsonb(v_new_words),
+                            'titles', to_jsonb(v_new_titles));
+end;
+$$;
+
+-- The state adds the active profession rank, each skill's current title and every title earned.
+create or replace function game_private.state(p_char uuid)
+returns jsonb
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  v_char public.characters;
+begin
+  select * into v_char from public.characters where id = p_char;
+  return jsonb_build_object(
+    'server_now', now(),
+    'content_version', game_private.config('content_version'),
+    'world_id', game_private.config('world_id'),
+    'character', jsonb_build_object(
+      'id', v_char.id,
+      'name', v_char.name,
+      'portrait', v_char.portrait,
+      'region_id', v_char.region_id,
+      'created_at', v_char.created_at,
+      'day', floor(extract(epoch from now() - v_char.created_at) / 86400)::int + 1,
+      'chosen_words', v_char.chosen_words,
+      'primary_path', v_char.primary_path,
+      'secondary_path', v_char.secondary_path,
+      'path_chosen_at', v_char.path_chosen_at,
+      'path_free_until', v_char.path_chosen_at
+        + make_interval(secs => (game_private.config('mastery') ->> 'free_change_seconds')::int),
+      'dynasty_id', v_char.dynasty_id,
+      'generation', v_char.generation,
+      -- The active profession rank: the primary profession's current title.
+      'title', (select game_private.current_title(p_char, p.skill_id)
+                from public.paths p where p.id = v_char.primary_path),
+      'titles_hidden', v_char.titles_hidden
+    ),
+    'skills', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', cs.skill_id,
+               'level', cs.level,
+               'xp', cs.xp,
+               'level_xp', (select x.xp_total from public.xp_levels x where x.level = cs.level),
+               -- null at the skill's limit for this character
+               'next_level_xp', (select x.xp_total from public.xp_levels x
+                                 where x.level = cs.level + 1 and cs.level < sk.cap),
+               'role', sk.role,
+               'cap', sk.cap,
+               'archived_xp', cs.archived_xp,
+               -- The current title, from the active level (null for none)
+               'title', game_private.current_title(p_char, cs.skill_id)
+             ) order by sk.sort_order), '[]'::jsonb)
+      from public.character_skills cs
+      join lateral (
+        select s.sort_order,
+               game_private.skill_role(p_char, s.id) as role,
+               game_private.skill_cap(p_char, s.id) as cap
+        from public.skills s
+        where s.id = cs.skill_id
+      ) sk on true
+      where cs.character_id = p_char
+    ),
+    'inventory', (
+      select coalesce(jsonb_object_agg(i.item_id, i.qty), '{}'::jsonb)
+      from public.inventory i
+      where i.character_id = p_char and i.qty > 0
+    ),
+    'tools', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', ii.id,
+               'item_id', ii.item_id,
+               'created_at', ii.created_at,
+               'origin', ii.origin,
+               'equipped', exists (select 1 from public.equipment e where e.instance_id = ii.id)
+             ) order by ii.created_at, ii.id), '[]'::jsonb)
+      from public.item_instances ii
+      where ii.owner_id = p_char and ii.status = 'owned'
+    ),
+    'equipment', (
+      select coalesce(jsonb_object_agg(e.slot, e.instance_id), '{}'::jsonb)
+      from public.equipment e
+      where e.character_id = p_char
+    ),
+    'activity', (
+      select jsonb_build_object(
+               'id', a.id,
+               'action_id', a.action_id,
+               'started_at', a.started_at,
+               'ends_at', a.ends_at,
+               'planned_count', a.planned_count,
+               'snapshot', a.snapshot)
+      from public.activities a
+      where a.character_id = p_char and a.status = 'running'
+    ),
+    'contracts', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', c.id,
+               'template_id', c.template_id,
+               'posted_at', c.posted_at,
+               'set_aside_at', c.posted_at
+                 + make_interval(secs => (game_private.config('contract_set_aside_after_seconds'))::int)
+             ) order by c.posted_at, c.id), '[]'::jsonb)
+      from public.contracts c
+      where c.character_id = p_char and c.status = 'open'
+    ),
+    'words', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', w.template_id, 'earned_at', w.earned_at)
+             order by w.earned_at, w.template_id), '[]'::jsonb)
+      from public.character_words w
+      where w.character_id = p_char
+    ),
+    'achievements', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', a.achievement_id, 'unlocked_at', a.unlocked_at)
+             order by a.unlocked_at, a.achievement_id), '[]'::jsonb)
+      from public.character_achievements a
+      where a.character_id = p_char
+    ),
+    'counters', (
+      select coalesce(jsonb_object_agg(k.key, k.value), '{}'::jsonb)
+      from public.character_counters k
+      where k.character_id = p_char
+    ),
+    -- Every title the character has ever earned (kept after a profession change)
+    'titles', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', ct.title_id, 'unlocked_at', ct.unlocked_at, 'level', ct.level)
+             order by ct.unlocked_at, ct.title_id), '[]'::jsonb)
+      from public.character_titles ct
+      where ct.character_id = p_char
+    )
+  );
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- API
+-- ---------------------------------------------------------------------------
+
+-- Hides (or shows again) the character's titles to other players.
+create function public.set_titles_hidden(p_hidden boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_char public.characters := game_private.my_character(true);
+begin
+  update public.characters set titles_hidden = coalesce(p_hidden, false) where id = v_char.id;
+  return game_private.state(v_char.id);
+end;
+$$;
+
+-- The collect result lists the titles it unlocked.
+create or replace function public.claim_activity(p_activity_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_char public.characters := game_private.my_character(true);
+  v_act public.activities;
+  v_action public.actions;
+  v_skill public.skills;
+  v_now timestamptz := now();
+  v_end timestamptz;
+  v_elapsed numeric;
+  v_tx uuid := gen_random_uuid();
+  v_snapshot jsonb;
+  v_success double precision;
+  v_attempts int := 0;
+  v_successes int := 0;
+  v_crafts int := 0;
+  v_xp bigint := 0;
+  v_gained jsonb := '{}'::jsonb;
+  v_consumed jsonb := '{}'::jsonb;
+  v_refunded jsonb := '{}'::jsonb;
+  v_instances jsonb := '[]'::jsonb;
+  v_finds jsonb := '[]'::jsonb;
+  v_auto_equipped jsonb := '[]'::jsonb;
+  -- drop tables
+  v_main_items text[];
+  v_main_cum int[];
+  v_main_min int[];
+  v_main_max int[];
+  v_main_count int[];
+  v_total_weight int := 0;
+  v_bonus_items text[];
+  v_bonus_chance double precision[];
+  v_bonus_count int[];
+  v_i int;
+  v_j int;
+  v_r double precision;
+  v_pick int;
+  v_qty int;
+  v_per bigint;
+  v_used bigint;
+  v_back bigint;
+  v_instance uuid;
+  v_level_from int;
+  v_level_to int;
+  v_grant jsonb;
+  v_xp_over_cap bigint;
+  v_event uuid;
+  v_progress jsonb;
+  v_result jsonb;
+  v_first boolean;
+  r record;
+begin
+  select * into v_act from public.activities
+  where id = p_activity_id and character_id = v_char.id
+  for update;
+  if v_act.id is null then
+    perform game_private.raise_error('NOT_FOUND');
+  end if;
+
+  -- Exactly once: a repeated claim returns the stored result.
+  if v_act.status = 'claimed' then
+    return jsonb_build_object('result', v_act.result, 'state', game_private.state(v_char.id));
+  end if;
+
+  select * into v_action from public.actions where id = v_act.action_id;
+  select * into v_skill from public.skills where id = v_action.skill_id;
+  v_snapshot := v_act.snapshot;
+  v_end := least(v_now, v_act.ends_at);
+  v_elapsed := greatest(0, extract(epoch from v_end - v_act.started_at));
+
+  if v_action.kind = 'gather' then
+    v_attempts := floor(v_elapsed / (v_snapshot ->> 'attempt_seconds')::numeric)::int;
+    v_success := (v_snapshot ->> 'success')::double precision;
+
+    select array_agg(d.item_id order by d.item_id),
+           array_agg(d.cum order by d.item_id),
+           array_agg(d.qty_min order by d.item_id),
+           array_agg(d.qty_max order by d.item_id)
+      into v_main_items, v_main_cum, v_main_min, v_main_max
+    from (select item_id, qty_min, qty_max, sum(weight) over (order by item_id)::int as cum
+          from public.action_drops where action_id = v_action.id and mode = 'main') d;
+    v_total_weight := coalesce(v_main_cum[array_length(v_main_cum, 1)], 0);
+    v_main_count := array_fill(0, array[coalesce(array_length(v_main_items, 1), 0)]);
+
+    select array_agg(item_id order by item_id), array_agg(chance::double precision order by item_id)
+      into v_bonus_items, v_bonus_chance
+    from public.action_drops where action_id = v_action.id and mode = 'bonus';
+    v_bonus_count := array_fill(0, array[coalesce(array_length(v_bonus_items, 1), 0)]);
+
+    for v_i in 1..v_attempts loop
+      if game_private.roll(v_act.seed, v_i, 's') < v_success then
+        v_successes := v_successes + 1;
+        if v_total_weight > 0 then
+          v_r := game_private.roll(v_act.seed, v_i, 'm') * v_total_weight;
+          v_pick := 1;
+          while v_r >= v_main_cum[v_pick] loop
+            v_pick := v_pick + 1;
+          end loop;
+          v_qty := v_main_min[v_pick]
+                   + floor(game_private.roll(v_act.seed, v_i, 'q') * (v_main_max[v_pick] - v_main_min[v_pick] + 1))::int;
+          v_main_count[v_pick] := v_main_count[v_pick] + v_qty;
+        end if;
+        for v_j in 1..coalesce(array_length(v_bonus_items, 1), 0) loop
+          if game_private.roll(v_act.seed, v_i, 'b' || v_j) < v_bonus_chance[v_j] then
+            v_bonus_count[v_j] := v_bonus_count[v_j] + 1;
+          end if;
+        end loop;
+      end if;
+    end loop;
+
+    for v_j in 1..coalesce(array_length(v_main_items, 1), 0) loop
+      if v_main_count[v_j] > 0 then
+        v_gained := v_gained || jsonb_build_object(v_main_items[v_j],
+          coalesce((v_gained ->> v_main_items[v_j])::int, 0) + v_main_count[v_j]);
+      end if;
+    end loop;
+    for v_j in 1..coalesce(array_length(v_bonus_items, 1), 0) loop
+      if v_bonus_count[v_j] > 0 then
+        v_gained := v_gained || jsonb_build_object(v_bonus_items[v_j],
+          coalesce((v_gained ->> v_bonus_items[v_j])::int, 0) + v_bonus_count[v_j]);
+      end if;
+    end loop;
+
+    for r in
+      select g.key as item_id, g.value::bigint as qty, i.category, i.rarity
+      from jsonb_each_text(v_gained) g
+      join public.items i on i.id = g.key
+      order by g.key
+    loop
+      v_first := game_private.counter(v_char.id, 'gathered:' || r.item_id) = 0;
+      perform game_private.add_items(v_char.id, r.item_id, r.qty, 'gather', v_act.id, v_tx);
+      perform game_private.bump(v_char.id, 'gathered:' || r.item_id, r.qty);
+      perform game_private.bump(v_char.id, 'gathered_category:' || r.category, r.qty);
+      perform game_private.bump(v_char.id, 'gathered_skill:' || v_action.skill_id, r.qty);
+      -- Notable finds become part of the character's chronicle.
+      if r.category = 'curio' or r.rarity in ('rare', 'epic', 'legendary', 'mythical', 'historical') then
+        v_finds := v_finds || jsonb_build_object('item', r.item_id, 'qty', r.qty, 'first', v_first);
+      end if;
+    end loop;
+
+    perform game_private.bump(v_char.id, 'attempts:' || v_action.skill_id, v_attempts);
+    perform game_private.bump(v_char.id, 'successes:' || v_action.skill_id, v_successes);
+    v_xp := v_successes::bigint * (v_snapshot ->> 'xp_per_success')::int;
+  else
+    v_crafts := least(v_act.planned_count,
+                      floor(v_elapsed / (v_snapshot ->> 'seconds_per_craft')::numeric)::int);
+
+    -- Settle the reserved materials: used ones are consumed, the rest go back.
+    for r in
+      select ar.item_id, ar.qty, ai.qty as per_craft
+      from public.activity_reservations ar
+      join public.action_inputs ai on ai.action_id = v_action.id and ai.item_id = ar.item_id
+      where ar.activity_id = v_act.id
+      order by ar.item_id
+    loop
+      v_used := r.per_craft * v_crafts;
+      v_back := r.qty - v_used;
+      v_consumed := v_consumed || jsonb_build_object(r.item_id, v_used);
+      if v_back > 0 then
+        perform game_private.add_items(v_char.id, r.item_id, v_back, 'craft_refund', v_act.id, v_tx);
+        v_refunded := v_refunded || jsonb_build_object(r.item_id, v_back);
+      end if;
+    end loop;
+
+    for r in
+      select o.item_id, o.qty, i.stackable, i.category
+      from public.action_outputs o
+      join public.items i on i.id = o.item_id
+      where o.action_id = v_action.id
+      order by o.item_id
+    loop
+      v_per := r.qty::bigint * v_crafts;
+      continue when v_per = 0;
+      if r.stackable then
+        perform game_private.add_items(v_char.id, r.item_id, v_per, 'craft_output', v_act.id, v_tx);
+      else
+        for v_i in 1..v_per loop
+          v_instance := game_private.create_instance(v_char.id, r.item_id,
+            jsonb_build_object('kind', 'crafted', 'by', v_char.id, 'by_name', v_char.name,
+                               'activity', v_act.id, 'region', v_char.region_id),
+            'craft_output', v_act.id, v_tx);
+          v_instances := v_instances || jsonb_build_object('id', v_instance, 'item_id', r.item_id);
+        end loop;
+      end if;
+      v_gained := v_gained || jsonb_build_object(r.item_id, v_per);
+      perform game_private.bump(v_char.id, 'crafted:' || r.item_id, v_per);
+      perform game_private.bump(v_char.id, 'crafted_category:' || r.category, v_per);
+    end loop;
+
+    v_xp := v_crafts::bigint * (v_snapshot ->> 'xp_per_craft')::int;
+  end if;
+
+  -- Experience and levels, up to the character's limit for this skill. What lies beyond the
+  -- limit is not gained (xp_over_cap); only a primary profession goes all the way.
+  v_grant := game_private.grant_xp(v_char.id, v_action.skill_id, v_xp);
+  v_level_from := (v_grant ->> 'level_from')::int;
+  v_level_to := (v_grant ->> 'level_to')::int;
+  v_xp_over_cap := (v_grant ->> 'xp_over_cap')::bigint;
+  v_xp := (v_grant ->> 'xp')::bigint;
+
+  -- A newly forged tool that beats the equipped one is equipped straight away,
+  -- if the character is skilled enough to use it.
+  for r in
+    select distinct on (i.tool_slot) (x.value ->> 'id')::uuid as instance_id, i.id as item_id, i.tool_slot, i.tool_tier
+    from jsonb_array_elements(v_instances) x
+    join public.items i on i.id = x.value ->> 'item_id'
+    join public.character_skills cs on cs.character_id = v_char.id and cs.skill_id = i.use_skill
+    where i.tool_slot is not null and cs.level >= i.use_level
+    order by i.tool_slot, i.tool_tier desc
+  loop
+    if r.tool_tier > coalesce((select it.tool_tier from public.equipment e
+                               join public.item_instances ii on ii.id = e.instance_id
+                               join public.items it on it.id = ii.item_id
+                               where e.character_id = v_char.id and e.slot = r.tool_slot), -1) then
+      insert into public.equipment (character_id, slot, instance_id)
+      values (v_char.id, r.tool_slot, r.instance_id)
+      on conflict (character_id, slot) do update set instance_id = excluded.instance_id;
+      v_auto_equipped := v_auto_equipped || jsonb_build_object('slot', r.tool_slot, 'item_id', r.item_id, 'instance_id', r.instance_id);
+    end if;
+  end loop;
+
+  perform game_private.bump(v_char.id, 'activities:' || v_action.skill_id, 1);
+  perform game_private.bump(v_char.id, 'activities_total', 1);
+
+  -- History
+  v_event := game_private.record_event(v_char.id, 'activity.completed', jsonb_build_object(
+    'activity', v_act.id,
+    'action', v_action.id,
+    'skill', v_action.skill_id,
+    'kind', v_action.kind,
+    'started_at', v_act.started_at,
+    'ended_at', v_end,
+    'stopped_early', v_now < v_act.ends_at,
+    'attempts', v_attempts,
+    'successes', v_successes,
+    'crafts', v_crafts,
+    'planned_count', v_act.planned_count,
+    'gained', v_gained,
+    'consumed', v_consumed,
+    'xp', v_xp,
+    'xp_over_cap', v_xp_over_cap,
+    'cap', (v_grant ->> 'cap')::int,
+    'level_from', v_level_from,
+    'level_to', v_level_to,
+    'tool_item', v_snapshot ->> 'tool_item'));
+
+  if v_level_to > v_level_from then
+    perform game_private.record_event(v_char.id, 'skill.level_up', jsonb_build_object(
+      'skill', v_action.skill_id, 'from', v_level_from, 'to', v_level_to, 'activity', v_act.id));
+  end if;
+
+  for r in select value as f from jsonb_array_elements(v_finds) loop
+    perform game_private.record_event(v_char.id, 'item.found', jsonb_build_object(
+      'item', r.f ->> 'item', 'qty', (r.f ->> 'qty')::int, 'first', (r.f ->> 'first')::boolean,
+      'action', v_action.id, 'activity', v_act.id));
+  end loop;
+
+  for r in select value as x from jsonb_array_elements(v_instances) loop
+    perform game_private.record_event(v_char.id, 'item.crafted', jsonb_build_object(
+      'item', r.x ->> 'item_id', 'instance', r.x ->> 'id', 'action', v_action.id, 'activity', v_act.id));
+  end loop;
+
+  v_progress := game_private.evaluate_progress(v_char.id, v_event);
+
+  v_result := jsonb_build_object(
+    'activity_id', v_act.id,
+    'action_id', v_action.id,
+    'kind', v_action.kind,
+    'skill', v_action.skill_id,
+    'started_at', v_act.started_at,
+    'ended_at', v_end,
+    'stopped_early', v_now < v_act.ends_at,
+    'attempts', v_attempts,
+    'successes', v_successes,
+    'crafts', v_crafts,
+    'planned_count', v_act.planned_count,
+    'gained', v_gained,
+    'consumed', v_consumed,
+    'refunded', v_refunded,
+    'instances', v_instances,
+    'auto_equipped', v_auto_equipped,
+    'finds', v_finds,
+    'xp', v_xp,
+    'xp_over_cap', v_xp_over_cap,
+    'cap', (v_grant ->> 'cap')::int,
+    'level_from', v_level_from,
+    'level_to', v_level_to,
+    'achievements', v_progress -> 'achievements',
+    'words', v_progress -> 'words',
+    'titles', v_progress -> 'titles',
+    'event_id', v_event);
+
+  update public.activities
+  set status = 'claimed', claimed_at = v_now, result = v_result
+  where id = v_act.id;
+
+  return jsonb_build_object('result', v_result, 'state', game_private.state(v_char.id));
+end;
+$$;
+
+-- New titles appear in the chronicle.
+create or replace function public.get_chronicle(p_before_seq bigint default null, p_limit int default 50)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_char public.characters := game_private.my_character(false);
+begin
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'id', e.id, 'seq', e.seq, 'type', e.type, 'occurred_at', e.occurred_at,
+             'facts', e.facts, 'role', e.role)
+           order by e.seq desc), '[]'::jsonb)
+    from (
+      select ev.*, p.role
+      from public.events ev
+      join public.event_participants p on p.event_id = ev.id
+      where p.character_id = v_char.id
+        and ev.type in ('character.arrived', 'achievement.unlocked', 'words.earned',
+                        'item.found', 'item.crafted', 'contract.fulfilled',
+                        'path.chosen', 'path.changed', 'title.unlocked')
+        and (p_before_seq is null or ev.seq < p_before_seq)
+      order by ev.seq desc
+      limit least(greatest(coalesce(p_limit, 50), 1), 100)
+    ) e
+  );
+end;
+$$;
+
+-- ===== migrations/20261210000800_titles_api_grants.sql =====
+
+-- The Guildhouse · App 0.1 · titles: API grants
+--
+-- Same rules as 20261208000400_api_grants.sql. Replaced functions kept their grants.
+
+revoke execute on all functions in schema game_private from public;
+
+revoke execute on function public.set_titles_hidden(boolean) from public, anon;
+grant execute on function public.set_titles_hidden(boolean) to authenticated;
+
 -- ===== seed.sql =====
 
 -- GENERATED by scripts/build-content.ts from src/content. Do not edit by hand.
 -- Safe to run again after any content change (it upserts).
--- content_version: 1633bcc9638b
+-- content_version: a3ea365b3434
 
 begin;
 
@@ -2740,6 +3544,160 @@ insert into public.paths (id, skill_id, playable, sort_order) values
   ('diplomat', null, false, 9),
   ('warrior', null, false, 10)
 on conflict (id) do update set skill_id = excluded.skill_id, playable = excluded.playable, sort_order = excluded.sort_order;
+
+insert into public.titles (id, category, path_id, min_level, name_key, rarity, introduced_in, enabled, world_first, conditions, sort_order) values
+  ('blacksmith_1', 'profession', 'blacksmith', 1, 'titles.blacksmith_1', 'common', '0.1', true, false, null, 100),
+  ('blacksmith_10', 'profession', 'blacksmith', 10, 'titles.blacksmith_10', 'common', '0.1', true, false, null, 101),
+  ('blacksmith_20', 'profession', 'blacksmith', 20, 'titles.blacksmith_20', 'uncommon', '0.1', true, false, null, 102),
+  ('blacksmith_30', 'profession', 'blacksmith', 30, 'titles.blacksmith_30', 'uncommon', '0.1', true, false, null, 103),
+  ('blacksmith_40', 'profession', 'blacksmith', 40, 'titles.blacksmith_40', 'rare', '0.1', true, false, null, 104),
+  ('blacksmith_50', 'profession', 'blacksmith', 50, 'titles.blacksmith_50', 'rare', '0.1', true, false, null, 105),
+  ('blacksmith_60', 'profession', 'blacksmith', 60, 'titles.blacksmith_60', 'epic', '0.1', true, false, null, 106),
+  ('blacksmith_65', 'profession', 'blacksmith', 65, 'titles.blacksmith_65', 'epic', '0.1', true, false, null, 107),
+  ('blacksmith_70', 'profession', 'blacksmith', 70, 'titles.blacksmith_70', 'epic', '0.1', true, false, null, 108),
+  ('blacksmith_75', 'profession', 'blacksmith', 75, 'titles.blacksmith_75', 'epic', '0.1', true, false, null, 109),
+  ('blacksmith_80', 'profession', 'blacksmith', 80, 'titles.blacksmith_80', 'legendary', '0.1', true, false, null, 110),
+  ('blacksmith_85', 'profession', 'blacksmith', 85, 'titles.blacksmith_85', 'legendary', '0.1', true, false, null, 111),
+  ('blacksmith_90', 'profession', 'blacksmith', 90, 'titles.blacksmith_90', 'mythic', '0.1', true, false, null, 112),
+  ('blacksmith_95', 'profession', 'blacksmith', 95, 'titles.blacksmith_95', 'mythic', '0.1', true, false, null, 113),
+  ('blacksmith_99', 'profession', 'blacksmith', 99, 'titles.blacksmith_99', 'ascendant', '0.1', true, false, null, 114),
+  ('miner_1', 'profession', 'miner', 1, 'titles.miner_1', 'common', '0.1', true, false, null, 200),
+  ('miner_10', 'profession', 'miner', 10, 'titles.miner_10', 'common', '0.1', true, false, null, 201),
+  ('miner_20', 'profession', 'miner', 20, 'titles.miner_20', 'uncommon', '0.1', true, false, null, 202),
+  ('miner_30', 'profession', 'miner', 30, 'titles.miner_30', 'uncommon', '0.1', true, false, null, 203),
+  ('miner_40', 'profession', 'miner', 40, 'titles.miner_40', 'rare', '0.1', true, false, null, 204),
+  ('miner_50', 'profession', 'miner', 50, 'titles.miner_50', 'rare', '0.1', true, false, null, 205),
+  ('miner_60', 'profession', 'miner', 60, 'titles.miner_60', 'epic', '0.1', true, false, null, 206),
+  ('miner_65', 'profession', 'miner', 65, 'titles.miner_65', 'epic', '0.1', true, false, null, 207),
+  ('miner_70', 'profession', 'miner', 70, 'titles.miner_70', 'epic', '0.1', true, false, null, 208),
+  ('miner_75', 'profession', 'miner', 75, 'titles.miner_75', 'epic', '0.1', true, false, null, 209),
+  ('miner_80', 'profession', 'miner', 80, 'titles.miner_80', 'legendary', '0.1', true, false, null, 210),
+  ('miner_85', 'profession', 'miner', 85, 'titles.miner_85', 'legendary', '0.1', true, false, null, 211),
+  ('miner_90', 'profession', 'miner', 90, 'titles.miner_90', 'mythic', '0.1', true, false, null, 212),
+  ('miner_95', 'profession', 'miner', 95, 'titles.miner_95', 'mythic', '0.1', true, false, null, 213),
+  ('miner_99', 'profession', 'miner', 99, 'titles.miner_99', 'ascendant', '0.1', true, false, null, 214),
+  ('woodcutter_1', 'profession', 'woodcutter', 1, 'titles.woodcutter_1', 'common', '0.1', true, false, null, 300),
+  ('woodcutter_10', 'profession', 'woodcutter', 10, 'titles.woodcutter_10', 'common', '0.1', true, false, null, 301),
+  ('woodcutter_20', 'profession', 'woodcutter', 20, 'titles.woodcutter_20', 'uncommon', '0.1', true, false, null, 302),
+  ('woodcutter_30', 'profession', 'woodcutter', 30, 'titles.woodcutter_30', 'uncommon', '0.1', true, false, null, 303),
+  ('woodcutter_40', 'profession', 'woodcutter', 40, 'titles.woodcutter_40', 'rare', '0.1', true, false, null, 304),
+  ('woodcutter_50', 'profession', 'woodcutter', 50, 'titles.woodcutter_50', 'rare', '0.1', true, false, null, 305),
+  ('woodcutter_60', 'profession', 'woodcutter', 60, 'titles.woodcutter_60', 'epic', '0.1', true, false, null, 306),
+  ('woodcutter_65', 'profession', 'woodcutter', 65, 'titles.woodcutter_65', 'epic', '0.1', true, false, null, 307),
+  ('woodcutter_70', 'profession', 'woodcutter', 70, 'titles.woodcutter_70', 'epic', '0.1', true, false, null, 308),
+  ('woodcutter_75', 'profession', 'woodcutter', 75, 'titles.woodcutter_75', 'epic', '0.1', true, false, null, 309),
+  ('woodcutter_80', 'profession', 'woodcutter', 80, 'titles.woodcutter_80', 'legendary', '0.1', true, false, null, 310),
+  ('woodcutter_85', 'profession', 'woodcutter', 85, 'titles.woodcutter_85', 'legendary', '0.1', true, false, null, 311),
+  ('woodcutter_90', 'profession', 'woodcutter', 90, 'titles.woodcutter_90', 'mythic', '0.1', true, false, null, 312),
+  ('woodcutter_95', 'profession', 'woodcutter', 95, 'titles.woodcutter_95', 'mythic', '0.1', true, false, null, 313),
+  ('woodcutter_99', 'profession', 'woodcutter', 99, 'titles.woodcutter_99', 'ascendant', '0.1', true, false, null, 314),
+  ('fisherman_1', 'profession', 'fisherman', 1, 'titles.fisherman_1', 'common', '0.1', true, false, null, 400),
+  ('fisherman_10', 'profession', 'fisherman', 10, 'titles.fisherman_10', 'common', '0.1', true, false, null, 401),
+  ('fisherman_20', 'profession', 'fisherman', 20, 'titles.fisherman_20', 'uncommon', '0.1', true, false, null, 402),
+  ('fisherman_30', 'profession', 'fisherman', 30, 'titles.fisherman_30', 'uncommon', '0.1', true, false, null, 403),
+  ('fisherman_40', 'profession', 'fisherman', 40, 'titles.fisherman_40', 'rare', '0.1', true, false, null, 404),
+  ('fisherman_50', 'profession', 'fisherman', 50, 'titles.fisherman_50', 'rare', '0.1', true, false, null, 405),
+  ('fisherman_60', 'profession', 'fisherman', 60, 'titles.fisherman_60', 'epic', '0.1', true, false, null, 406),
+  ('fisherman_65', 'profession', 'fisherman', 65, 'titles.fisherman_65', 'epic', '0.1', true, false, null, 407),
+  ('fisherman_70', 'profession', 'fisherman', 70, 'titles.fisherman_70', 'epic', '0.1', true, false, null, 408),
+  ('fisherman_75', 'profession', 'fisherman', 75, 'titles.fisherman_75', 'epic', '0.1', true, false, null, 409),
+  ('fisherman_80', 'profession', 'fisherman', 80, 'titles.fisherman_80', 'legendary', '0.1', true, false, null, 410),
+  ('fisherman_85', 'profession', 'fisherman', 85, 'titles.fisherman_85', 'legendary', '0.1', true, false, null, 411),
+  ('fisherman_90', 'profession', 'fisherman', 90, 'titles.fisherman_90', 'mythic', '0.1', true, false, null, 412),
+  ('fisherman_95', 'profession', 'fisherman', 95, 'titles.fisherman_95', 'mythic', '0.1', true, false, null, 413),
+  ('fisherman_99', 'profession', 'fisherman', 99, 'titles.fisherman_99', 'ascendant', '0.1', true, false, null, 414),
+  ('explorer_1', 'profession', 'explorer', 1, 'titles.explorer_1', 'common', '0.1', true, false, null, 500),
+  ('explorer_10', 'profession', 'explorer', 10, 'titles.explorer_10', 'common', '0.1', true, false, null, 501),
+  ('explorer_20', 'profession', 'explorer', 20, 'titles.explorer_20', 'uncommon', '0.1', true, false, null, 502),
+  ('explorer_30', 'profession', 'explorer', 30, 'titles.explorer_30', 'uncommon', '0.1', true, false, null, 503),
+  ('explorer_40', 'profession', 'explorer', 40, 'titles.explorer_40', 'rare', '0.1', true, false, null, 504),
+  ('explorer_50', 'profession', 'explorer', 50, 'titles.explorer_50', 'rare', '0.1', true, false, null, 505),
+  ('explorer_60', 'profession', 'explorer', 60, 'titles.explorer_60', 'epic', '0.1', true, false, null, 506),
+  ('explorer_65', 'profession', 'explorer', 65, 'titles.explorer_65', 'epic', '0.1', true, false, null, 507),
+  ('explorer_70', 'profession', 'explorer', 70, 'titles.explorer_70', 'epic', '0.1', true, false, null, 508),
+  ('explorer_75', 'profession', 'explorer', 75, 'titles.explorer_75', 'epic', '0.1', true, false, null, 509),
+  ('explorer_80', 'profession', 'explorer', 80, 'titles.explorer_80', 'legendary', '0.1', true, false, null, 510),
+  ('explorer_85', 'profession', 'explorer', 85, 'titles.explorer_85', 'legendary', '0.1', true, false, null, 511),
+  ('explorer_90', 'profession', 'explorer', 90, 'titles.explorer_90', 'mythic', '0.1', true, false, null, 512),
+  ('explorer_95', 'profession', 'explorer', 95, 'titles.explorer_95', 'mythic', '0.1', true, false, null, 513),
+  ('explorer_99', 'profession', 'explorer', 99, 'titles.explorer_99', 'ascendant', '0.1', true, false, null, 514),
+  ('herbalist_1', 'profession', 'herbalist', 1, 'titles.herbalist_1', 'common', '0.1', true, false, null, 600),
+  ('herbalist_10', 'profession', 'herbalist', 10, 'titles.herbalist_10', 'common', '0.1', true, false, null, 601),
+  ('herbalist_20', 'profession', 'herbalist', 20, 'titles.herbalist_20', 'uncommon', '0.1', true, false, null, 602),
+  ('herbalist_30', 'profession', 'herbalist', 30, 'titles.herbalist_30', 'uncommon', '0.1', true, false, null, 603),
+  ('herbalist_40', 'profession', 'herbalist', 40, 'titles.herbalist_40', 'rare', '0.1', true, false, null, 604),
+  ('herbalist_50', 'profession', 'herbalist', 50, 'titles.herbalist_50', 'rare', '0.1', true, false, null, 605),
+  ('herbalist_60', 'profession', 'herbalist', 60, 'titles.herbalist_60', 'epic', '0.1', true, false, null, 606),
+  ('herbalist_65', 'profession', 'herbalist', 65, 'titles.herbalist_65', 'epic', '0.1', true, false, null, 607),
+  ('herbalist_70', 'profession', 'herbalist', 70, 'titles.herbalist_70', 'epic', '0.1', true, false, null, 608),
+  ('herbalist_75', 'profession', 'herbalist', 75, 'titles.herbalist_75', 'epic', '0.1', true, false, null, 609),
+  ('herbalist_80', 'profession', 'herbalist', 80, 'titles.herbalist_80', 'legendary', '0.1', true, false, null, 610),
+  ('herbalist_85', 'profession', 'herbalist', 85, 'titles.herbalist_85', 'legendary', '0.1', true, false, null, 611),
+  ('herbalist_90', 'profession', 'herbalist', 90, 'titles.herbalist_90', 'mythic', '0.1', true, false, null, 612),
+  ('herbalist_95', 'profession', 'herbalist', 95, 'titles.herbalist_95', 'mythic', '0.1', true, false, null, 613),
+  ('herbalist_99', 'profession', 'herbalist', 99, 'titles.herbalist_99', 'ascendant', '0.1', true, false, null, 614),
+  ('merchant_1', 'profession', 'merchant', 1, 'titles.merchant_1', 'common', '0.2', false, false, null, 700),
+  ('merchant_10', 'profession', 'merchant', 10, 'titles.merchant_10', 'common', '0.2', false, false, null, 701),
+  ('merchant_20', 'profession', 'merchant', 20, 'titles.merchant_20', 'uncommon', '0.2', false, false, null, 702),
+  ('merchant_30', 'profession', 'merchant', 30, 'titles.merchant_30', 'uncommon', '0.2', false, false, null, 703),
+  ('merchant_40', 'profession', 'merchant', 40, 'titles.merchant_40', 'rare', '0.2', false, false, null, 704),
+  ('merchant_50', 'profession', 'merchant', 50, 'titles.merchant_50', 'rare', '0.2', false, false, null, 705),
+  ('merchant_60', 'profession', 'merchant', 60, 'titles.merchant_60', 'epic', '0.2', false, false, null, 706),
+  ('merchant_65', 'profession', 'merchant', 65, 'titles.merchant_65', 'epic', '0.2', false, false, null, 707),
+  ('merchant_70', 'profession', 'merchant', 70, 'titles.merchant_70', 'epic', '0.2', false, false, null, 708),
+  ('merchant_75', 'profession', 'merchant', 75, 'titles.merchant_75', 'epic', '0.2', false, false, null, 709),
+  ('merchant_80', 'profession', 'merchant', 80, 'titles.merchant_80', 'legendary', '0.2', false, false, null, 710),
+  ('merchant_85', 'profession', 'merchant', 85, 'titles.merchant_85', 'legendary', '0.2', false, false, null, 711),
+  ('merchant_90', 'profession', 'merchant', 90, 'titles.merchant_90', 'mythic', '0.2', false, false, null, 712),
+  ('merchant_95', 'profession', 'merchant', 95, 'titles.merchant_95', 'mythic', '0.2', false, false, null, 713),
+  ('merchant_99', 'profession', 'merchant', 99, 'titles.merchant_99', 'ascendant', '0.2', false, false, null, 714),
+  ('scholar_1', 'profession', 'scholar', 1, 'titles.scholar_1', 'common', '0.3', false, false, null, 800),
+  ('scholar_10', 'profession', 'scholar', 10, 'titles.scholar_10', 'common', '0.3', false, false, null, 801),
+  ('scholar_20', 'profession', 'scholar', 20, 'titles.scholar_20', 'uncommon', '0.3', false, false, null, 802),
+  ('scholar_30', 'profession', 'scholar', 30, 'titles.scholar_30', 'uncommon', '0.3', false, false, null, 803),
+  ('scholar_40', 'profession', 'scholar', 40, 'titles.scholar_40', 'rare', '0.3', false, false, null, 804),
+  ('scholar_50', 'profession', 'scholar', 50, 'titles.scholar_50', 'rare', '0.3', false, false, null, 805),
+  ('scholar_60', 'profession', 'scholar', 60, 'titles.scholar_60', 'epic', '0.3', false, false, null, 806),
+  ('scholar_65', 'profession', 'scholar', 65, 'titles.scholar_65', 'epic', '0.3', false, false, null, 807),
+  ('scholar_70', 'profession', 'scholar', 70, 'titles.scholar_70', 'epic', '0.3', false, false, null, 808),
+  ('scholar_75', 'profession', 'scholar', 75, 'titles.scholar_75', 'epic', '0.3', false, false, null, 809),
+  ('scholar_80', 'profession', 'scholar', 80, 'titles.scholar_80', 'legendary', '0.3', false, false, null, 810),
+  ('scholar_85', 'profession', 'scholar', 85, 'titles.scholar_85', 'legendary', '0.3', false, false, null, 811),
+  ('scholar_90', 'profession', 'scholar', 90, 'titles.scholar_90', 'mythic', '0.3', false, false, null, 812),
+  ('scholar_95', 'profession', 'scholar', 95, 'titles.scholar_95', 'mythic', '0.3', false, false, null, 813),
+  ('scholar_99', 'profession', 'scholar', 99, 'titles.scholar_99', 'ascendant', '0.3', false, false, null, 814),
+  ('diplomat_1', 'profession', 'diplomat', 1, 'titles.diplomat_1', 'common', '0.4', false, false, null, 900),
+  ('diplomat_10', 'profession', 'diplomat', 10, 'titles.diplomat_10', 'common', '0.4', false, false, null, 901),
+  ('diplomat_20', 'profession', 'diplomat', 20, 'titles.diplomat_20', 'uncommon', '0.4', false, false, null, 902),
+  ('diplomat_30', 'profession', 'diplomat', 30, 'titles.diplomat_30', 'uncommon', '0.4', false, false, null, 903),
+  ('diplomat_40', 'profession', 'diplomat', 40, 'titles.diplomat_40', 'rare', '0.4', false, false, null, 904),
+  ('diplomat_50', 'profession', 'diplomat', 50, 'titles.diplomat_50', 'rare', '0.4', false, false, null, 905),
+  ('diplomat_60', 'profession', 'diplomat', 60, 'titles.diplomat_60', 'epic', '0.4', false, false, null, 906),
+  ('diplomat_65', 'profession', 'diplomat', 65, 'titles.diplomat_65', 'epic', '0.4', false, false, null, 907),
+  ('diplomat_70', 'profession', 'diplomat', 70, 'titles.diplomat_70', 'epic', '0.4', false, false, null, 908),
+  ('diplomat_75', 'profession', 'diplomat', 75, 'titles.diplomat_75', 'epic', '0.4', false, false, null, 909),
+  ('diplomat_80', 'profession', 'diplomat', 80, 'titles.diplomat_80', 'legendary', '0.4', false, false, null, 910),
+  ('diplomat_85', 'profession', 'diplomat', 85, 'titles.diplomat_85', 'legendary', '0.4', false, false, null, 911),
+  ('diplomat_90', 'profession', 'diplomat', 90, 'titles.diplomat_90', 'mythic', '0.4', false, false, null, 912),
+  ('diplomat_95', 'profession', 'diplomat', 95, 'titles.diplomat_95', 'mythic', '0.4', false, false, null, 913),
+  ('diplomat_99', 'profession', 'diplomat', 99, 'titles.diplomat_99', 'ascendant', '0.4', false, false, null, 914),
+  ('warrior_1', 'profession', 'warrior', 1, 'titles.warrior_1', 'common', '0.5', false, false, null, 1000),
+  ('warrior_10', 'profession', 'warrior', 10, 'titles.warrior_10', 'common', '0.5', false, false, null, 1001),
+  ('warrior_20', 'profession', 'warrior', 20, 'titles.warrior_20', 'uncommon', '0.5', false, false, null, 1002),
+  ('warrior_30', 'profession', 'warrior', 30, 'titles.warrior_30', 'uncommon', '0.5', false, false, null, 1003),
+  ('warrior_40', 'profession', 'warrior', 40, 'titles.warrior_40', 'rare', '0.5', false, false, null, 1004),
+  ('warrior_50', 'profession', 'warrior', 50, 'titles.warrior_50', 'rare', '0.5', false, false, null, 1005),
+  ('warrior_60', 'profession', 'warrior', 60, 'titles.warrior_60', 'epic', '0.5', false, false, null, 1006),
+  ('warrior_65', 'profession', 'warrior', 65, 'titles.warrior_65', 'epic', '0.5', false, false, null, 1007),
+  ('warrior_70', 'profession', 'warrior', 70, 'titles.warrior_70', 'epic', '0.5', false, false, null, 1008),
+  ('warrior_75', 'profession', 'warrior', 75, 'titles.warrior_75', 'epic', '0.5', false, false, null, 1009),
+  ('warrior_80', 'profession', 'warrior', 80, 'titles.warrior_80', 'legendary', '0.5', false, false, null, 1010),
+  ('warrior_85', 'profession', 'warrior', 85, 'titles.warrior_85', 'legendary', '0.5', false, false, null, 1011),
+  ('warrior_90', 'profession', 'warrior', 90, 'titles.warrior_90', 'mythic', '0.5', false, false, null, 1012),
+  ('warrior_95', 'profession', 'warrior', 95, 'titles.warrior_95', 'mythic', '0.5', false, false, null, 1013),
+  ('warrior_99', 'profession', 'warrior', 99, 'titles.warrior_99', 'ascendant', '0.5', false, false, null, 1014),
+  ('first_forgemaster', 'historical', null, null, 'titles.first_forgemaster', 'ascendant', '0.1', true, true, '{"type":"skill_level","skill":"smithing","gte":99}'::jsonb, 5001)
+on conflict (id) do update set category = excluded.category, path_id = excluded.path_id, min_level = excluded.min_level, name_key = excluded.name_key, rarity = excluded.rarity, introduced_in = excluded.introduced_in, enabled = excluded.enabled, world_first = excluded.world_first, conditions = excluded.conditions, sort_order = excluded.sort_order;
 
 insert into public.xp_levels (level, xp_total) values
   (1, 0),
@@ -3029,129 +3987,129 @@ insert into public.action_outputs (action_id, item_id, qty) values
   ('forge_fine_axe', 'fine_axe', 1),
   ('forge_fine_pickaxe', 'fine_pickaxe', 1);
 
-insert into public.achievements (id, category, rarity, conditions, sort_order) values
-  ('arrived', 'arrival', 'common', '{"type":"counter","key":"arrived","gte":1}'::jsonb, 1),
-  ('chose_path', 'path', 'common', '{"type":"counter","key":"paths_chosen","gte":1}'::jsonb, 2),
-  ('path_blacksmith_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":10}]}'::jsonb, 510),
-  ('path_blacksmith_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":20}]}'::jsonb, 511),
-  ('path_blacksmith_expert', 'path', 'rare', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":40}]}'::jsonb, 512),
-  ('path_blacksmith_master', 'path', 'epic', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":60}]}'::jsonb, 513),
-  ('path_blacksmith_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":80}]}'::jsonb, 514),
-  ('path_blacksmith_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":99}]}'::jsonb, 515),
-  ('path_miner_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":10}]}'::jsonb, 520),
-  ('path_miner_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":20}]}'::jsonb, 521),
-  ('path_miner_expert', 'path', 'rare', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":40}]}'::jsonb, 522),
-  ('path_miner_master', 'path', 'epic', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":60}]}'::jsonb, 523),
-  ('path_miner_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":80}]}'::jsonb, 524),
-  ('path_miner_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":99}]}'::jsonb, 525),
-  ('path_woodcutter_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":10}]}'::jsonb, 530),
-  ('path_woodcutter_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":20}]}'::jsonb, 531),
-  ('path_woodcutter_expert', 'path', 'rare', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":40}]}'::jsonb, 532),
-  ('path_woodcutter_master', 'path', 'epic', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":60}]}'::jsonb, 533),
-  ('path_woodcutter_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":80}]}'::jsonb, 534),
-  ('path_woodcutter_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":99}]}'::jsonb, 535),
-  ('path_fisherman_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":10}]}'::jsonb, 540),
-  ('path_fisherman_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":20}]}'::jsonb, 541),
-  ('path_fisherman_expert', 'path', 'rare', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":40}]}'::jsonb, 542),
-  ('path_fisherman_master', 'path', 'epic', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":60}]}'::jsonb, 543),
-  ('path_fisherman_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":80}]}'::jsonb, 544),
-  ('path_fisherman_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":99}]}'::jsonb, 545),
-  ('path_explorer_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":10}]}'::jsonb, 550),
-  ('path_explorer_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":20}]}'::jsonb, 551),
-  ('path_explorer_expert', 'path', 'rare', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":40}]}'::jsonb, 552),
-  ('path_explorer_master', 'path', 'epic', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":60}]}'::jsonb, 553),
-  ('path_explorer_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":80}]}'::jsonb, 554),
-  ('path_explorer_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":99}]}'::jsonb, 555),
-  ('path_herbalist_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":10}]}'::jsonb, 560),
-  ('path_herbalist_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":20}]}'::jsonb, 561),
-  ('path_herbalist_expert', 'path', 'rare', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":40}]}'::jsonb, 562),
-  ('path_herbalist_master', 'path', 'epic', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":60}]}'::jsonb, 563),
-  ('path_herbalist_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":80}]}'::jsonb, 564),
-  ('path_herbalist_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":99}]}'::jsonb, 565),
-  ('skill_woodcutting_5', 'skill', 'common', '{"type":"skill_level","skill":"woodcutting","gte":5}'::jsonb, 1100),
-  ('skill_woodcutting_10', 'skill', 'common', '{"type":"skill_level","skill":"woodcutting","gte":10}'::jsonb, 1101),
-  ('skill_woodcutting_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"woodcutting","gte":20}'::jsonb, 1102),
-  ('skill_woodcutting_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"woodcutting","gte":30}'::jsonb, 1103),
-  ('skill_woodcutting_50', 'skill', 'rare', '{"type":"skill_level","skill":"woodcutting","gte":50}'::jsonb, 1104),
-  ('skill_woodcutting_75', 'skill', 'epic', '{"type":"skill_level","skill":"woodcutting","gte":75}'::jsonb, 1105),
-  ('skill_woodcutting_99', 'skill', 'legendary', '{"type":"skill_level","skill":"woodcutting","gte":99}'::jsonb, 1106),
-  ('skill_mining_5', 'skill', 'common', '{"type":"skill_level","skill":"mining","gte":5}'::jsonb, 1200),
-  ('skill_mining_10', 'skill', 'common', '{"type":"skill_level","skill":"mining","gte":10}'::jsonb, 1201),
-  ('skill_mining_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"mining","gte":20}'::jsonb, 1202),
-  ('skill_mining_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"mining","gte":30}'::jsonb, 1203),
-  ('skill_mining_50', 'skill', 'rare', '{"type":"skill_level","skill":"mining","gte":50}'::jsonb, 1204),
-  ('skill_mining_75', 'skill', 'epic', '{"type":"skill_level","skill":"mining","gte":75}'::jsonb, 1205),
-  ('skill_mining_99', 'skill', 'legendary', '{"type":"skill_level","skill":"mining","gte":99}'::jsonb, 1206),
-  ('skill_fishing_5', 'skill', 'common', '{"type":"skill_level","skill":"fishing","gte":5}'::jsonb, 1300),
-  ('skill_fishing_10', 'skill', 'common', '{"type":"skill_level","skill":"fishing","gte":10}'::jsonb, 1301),
-  ('skill_fishing_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"fishing","gte":20}'::jsonb, 1302),
-  ('skill_fishing_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"fishing","gte":30}'::jsonb, 1303),
-  ('skill_fishing_50', 'skill', 'rare', '{"type":"skill_level","skill":"fishing","gte":50}'::jsonb, 1304),
-  ('skill_fishing_75', 'skill', 'epic', '{"type":"skill_level","skill":"fishing","gte":75}'::jsonb, 1305),
-  ('skill_fishing_99', 'skill', 'legendary', '{"type":"skill_level","skill":"fishing","gte":99}'::jsonb, 1306),
-  ('skill_herbalism_5', 'skill', 'common', '{"type":"skill_level","skill":"herbalism","gte":5}'::jsonb, 1400),
-  ('skill_herbalism_10', 'skill', 'common', '{"type":"skill_level","skill":"herbalism","gte":10}'::jsonb, 1401),
-  ('skill_herbalism_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"herbalism","gte":20}'::jsonb, 1402),
-  ('skill_herbalism_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"herbalism","gte":30}'::jsonb, 1403),
-  ('skill_herbalism_50', 'skill', 'rare', '{"type":"skill_level","skill":"herbalism","gte":50}'::jsonb, 1404),
-  ('skill_herbalism_75', 'skill', 'epic', '{"type":"skill_level","skill":"herbalism","gte":75}'::jsonb, 1405),
-  ('skill_herbalism_99', 'skill', 'legendary', '{"type":"skill_level","skill":"herbalism","gte":99}'::jsonb, 1406),
-  ('skill_exploration_5', 'skill', 'common', '{"type":"skill_level","skill":"exploration","gte":5}'::jsonb, 1500),
-  ('skill_exploration_10', 'skill', 'common', '{"type":"skill_level","skill":"exploration","gte":10}'::jsonb, 1501),
-  ('skill_exploration_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"exploration","gte":20}'::jsonb, 1502),
-  ('skill_exploration_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"exploration","gte":30}'::jsonb, 1503),
-  ('skill_exploration_50', 'skill', 'rare', '{"type":"skill_level","skill":"exploration","gte":50}'::jsonb, 1504),
-  ('skill_exploration_75', 'skill', 'epic', '{"type":"skill_level","skill":"exploration","gte":75}'::jsonb, 1505),
-  ('skill_exploration_99', 'skill', 'legendary', '{"type":"skill_level","skill":"exploration","gte":99}'::jsonb, 1506),
-  ('skill_smithing_5', 'skill', 'common', '{"type":"skill_level","skill":"smithing","gte":5}'::jsonb, 1600),
-  ('skill_smithing_10', 'skill', 'common', '{"type":"skill_level","skill":"smithing","gte":10}'::jsonb, 1601),
-  ('skill_smithing_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"smithing","gte":20}'::jsonb, 1602),
-  ('skill_smithing_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"smithing","gte":30}'::jsonb, 1603),
-  ('skill_smithing_50', 'skill', 'rare', '{"type":"skill_level","skill":"smithing","gte":50}'::jsonb, 1604),
-  ('skill_smithing_75', 'skill', 'epic', '{"type":"skill_level","skill":"smithing","gte":75}'::jsonb, 1605),
-  ('skill_smithing_99', 'skill', 'legendary', '{"type":"skill_level","skill":"smithing","gte":99}'::jsonb, 1606),
-  ('total_level_25', 'total', 'common', '{"type":"total_level","gte":25}'::jsonb, 2000),
-  ('total_level_50', 'total', 'common', '{"type":"total_level","gte":50}'::jsonb, 2001),
-  ('total_level_100', 'total', 'uncommon', '{"type":"total_level","gte":100}'::jsonb, 2002),
-  ('total_level_150', 'total', 'uncommon', '{"type":"total_level","gte":150}'::jsonb, 2003),
-  ('total_level_200', 'total', 'rare', '{"type":"total_level","gte":200}'::jsonb, 2004),
-  ('total_level_250', 'total', 'epic', '{"type":"total_level","gte":250}'::jsonb, 2005),
-  ('total_level_300', 'total', 'legendary', '{"type":"total_level","gte":300}'::jsonb, 2006),
-  ('woodcutting_100', 'gathering', 'common', '{"type":"counter","key":"gathered_skill:woodcutting","gte":100}'::jsonb, 3000),
-  ('woodcutting_1000', 'gathering', 'uncommon', '{"type":"counter","key":"gathered_skill:woodcutting","gte":1000}'::jsonb, 3001),
-  ('woodcutting_10000', 'gathering', 'rare', '{"type":"counter","key":"gathered_skill:woodcutting","gte":10000}'::jsonb, 3002),
-  ('mining_100', 'gathering', 'common', '{"type":"counter","key":"gathered_skill:mining","gte":100}'::jsonb, 3010),
-  ('mining_1000', 'gathering', 'uncommon', '{"type":"counter","key":"gathered_skill:mining","gte":1000}'::jsonb, 3011),
-  ('mining_10000', 'gathering', 'rare', '{"type":"counter","key":"gathered_skill:mining","gte":10000}'::jsonb, 3012),
-  ('herbalism_100', 'gathering', 'common', '{"type":"counter","key":"gathered_skill:herbalism","gte":100}'::jsonb, 3020),
-  ('herbalism_1000', 'gathering', 'uncommon', '{"type":"counter","key":"gathered_skill:herbalism","gte":1000}'::jsonb, 3021),
-  ('herbalism_10000', 'gathering', 'rare', '{"type":"counter","key":"gathered_skill:herbalism","gte":10000}'::jsonb, 3022),
-  ('fish_100', 'gathering', 'common', '{"type":"counter","key":"gathered_category:fish","gte":100}'::jsonb, 3030),
-  ('fish_1000', 'gathering', 'uncommon', '{"type":"counter","key":"gathered_category:fish","gte":1000}'::jsonb, 3031),
-  ('fish_10000', 'gathering', 'rare', '{"type":"counter","key":"gathered_category:fish","gte":10000}'::jsonb, 3032),
-  ('discoveries_100', 'gathering', 'common', '{"type":"counter","key":"successes:exploration","gte":100}'::jsonb, 3040),
-  ('discoveries_1000', 'gathering', 'uncommon', '{"type":"counter","key":"successes:exploration","gte":1000}'::jsonb, 3041),
-  ('discoveries_10000', 'gathering', 'rare', '{"type":"counter","key":"successes:exploration","gte":10000}'::jsonb, 3042),
-  ('first_old_boot', 'discovery', 'common', '{"type":"counter","key":"gathered:old_boot","gte":1}'::jsonb, 4001),
-  ('old_boots_20', 'discovery', 'uncommon', '{"type":"counter","key":"gathered:old_boot","gte":20}'::jsonb, 4002),
-  ('golden_riverfish', 'discovery', 'epic', '{"type":"counter","key":"gathered:golden_riverfish","gte":1}'::jsonb, 4003),
-  ('moonpetal', 'discovery', 'rare', '{"type":"counter","key":"gathered:moonpetal","gte":1}'::jsonb, 4004),
-  ('first_curio', 'discovery', 'uncommon', '{"type":"counter","key":"gathered_category:curio","gte":1}'::jsonb, 4005),
-  ('curio_collector', 'discovery', 'epic', '{"all":[{"type":"counter","key":"gathered:carved_bird","gte":1},{"type":"counter","key":"gathered:rusted_brooch","gte":1},{"type":"counter","key":"gathered:ancient_arrowhead","gte":1},{"type":"counter","key":"gathered:cracked_signet","gte":1},{"type":"counter","key":"gathered:silver_locket","gte":1}]}'::jsonb, 4006),
-  ('map_fragments_25', 'discovery', 'uncommon', '{"type":"counter","key":"gathered:map_fragment","gte":25}'::jsonb, 4007),
-  ('first_heartwood', 'discovery', 'rare', '{"type":"counter","key":"gathered:heartwood","gte":1}'::jsonb, 4008),
-  ('first_garnet', 'discovery', 'rare', '{"type":"counter","key":"gathered:rough_garnet","gte":1}'::jsonb, 4009),
-  ('first_iron_bar', 'crafting', 'common', '{"type":"counter","key":"crafted:iron_bar","gte":1}'::jsonb, 5001),
-  ('first_tool', 'crafting', 'common', '{"type":"counter","key":"crafted_category:tool","gte":1}'::jsonb, 5002),
-  ('first_steel_tool', 'crafting', 'uncommon', '{"any":[{"type":"counter","key":"crafted:steel_axe","gte":1},{"type":"counter","key":"crafted:steel_pickaxe","gte":1},{"type":"counter","key":"crafted:steel_rod","gte":1},{"type":"counter","key":"crafted:steel_sickle","gte":1}]}'::jsonb, 5003),
-  ('iron_bars_100', 'crafting', 'uncommon', '{"type":"counter","key":"crafted:iron_bar","gte":100}'::jsonb, 5004),
-  ('steel_bars_100', 'crafting', 'rare', '{"type":"counter","key":"crafted:steel_bar","gte":100}'::jsonb, 5005),
-  ('first_fine_tool', 'crafting', 'rare', '{"any":[{"type":"counter","key":"crafted:fine_axe","gte":1},{"type":"counter","key":"crafted:fine_pickaxe","gte":1},{"type":"counter","key":"crafted:fine_rod","gte":1},{"type":"counter","key":"crafted:fine_sickle","gte":1}]}'::jsonb, 5006),
-  ('first_contract', 'contracts', 'common', '{"type":"counter","key":"contracts_fulfilled","gte":1}'::jsonb, 6001),
-  ('contracts_10', 'contracts', 'uncommon', '{"type":"counter","key":"contracts_fulfilled","gte":10}'::jsonb, 6002),
-  ('contracts_50', 'contracts', 'rare', '{"type":"counter","key":"contracts_fulfilled","gte":50}'::jsonb, 6003),
-  ('scarecrow', 'contracts', 'common', '{"type":"counter","key":"contracts:boot_for_the_scarecrow","gte":1}'::jsonb, 6004)
-on conflict (id) do update set category = excluded.category, rarity = excluded.rarity, conditions = excluded.conditions, sort_order = excluded.sort_order;
+insert into public.achievements (id, category, rarity, conditions, sort_order, retired) values
+  ('arrived', 'arrival', 'common', '{"type":"counter","key":"arrived","gte":1}'::jsonb, 1, false),
+  ('chose_path', 'path', 'common', '{"type":"counter","key":"paths_chosen","gte":1}'::jsonb, 2, false),
+  ('path_blacksmith_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":10}]}'::jsonb, 510, true),
+  ('path_blacksmith_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":20}]}'::jsonb, 511, true),
+  ('path_blacksmith_expert', 'path', 'rare', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":40}]}'::jsonb, 512, true),
+  ('path_blacksmith_master', 'path', 'epic', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":60}]}'::jsonb, 513, true),
+  ('path_blacksmith_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":80}]}'::jsonb, 514, true),
+  ('path_blacksmith_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":99}]}'::jsonb, 515, true),
+  ('path_miner_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":10}]}'::jsonb, 520, true),
+  ('path_miner_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":20}]}'::jsonb, 521, true),
+  ('path_miner_expert', 'path', 'rare', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":40}]}'::jsonb, 522, true),
+  ('path_miner_master', 'path', 'epic', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":60}]}'::jsonb, 523, true),
+  ('path_miner_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":80}]}'::jsonb, 524, true),
+  ('path_miner_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":99}]}'::jsonb, 525, true),
+  ('path_woodcutter_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":10}]}'::jsonb, 530, true),
+  ('path_woodcutter_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":20}]}'::jsonb, 531, true),
+  ('path_woodcutter_expert', 'path', 'rare', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":40}]}'::jsonb, 532, true),
+  ('path_woodcutter_master', 'path', 'epic', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":60}]}'::jsonb, 533, true),
+  ('path_woodcutter_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":80}]}'::jsonb, 534, true),
+  ('path_woodcutter_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":99}]}'::jsonb, 535, true),
+  ('path_fisherman_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":10}]}'::jsonb, 540, true),
+  ('path_fisherman_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":20}]}'::jsonb, 541, true),
+  ('path_fisherman_expert', 'path', 'rare', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":40}]}'::jsonb, 542, true),
+  ('path_fisherman_master', 'path', 'epic', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":60}]}'::jsonb, 543, true),
+  ('path_fisherman_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":80}]}'::jsonb, 544, true),
+  ('path_fisherman_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":99}]}'::jsonb, 545, true),
+  ('path_explorer_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":10}]}'::jsonb, 550, true),
+  ('path_explorer_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":20}]}'::jsonb, 551, true),
+  ('path_explorer_expert', 'path', 'rare', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":40}]}'::jsonb, 552, true),
+  ('path_explorer_master', 'path', 'epic', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":60}]}'::jsonb, 553, true),
+  ('path_explorer_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":80}]}'::jsonb, 554, true),
+  ('path_explorer_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":99}]}'::jsonb, 555, true),
+  ('path_herbalist_apprentice', 'path', 'common', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":10}]}'::jsonb, 560, true),
+  ('path_herbalist_craftsman', 'path', 'uncommon', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":20}]}'::jsonb, 561, true),
+  ('path_herbalist_expert', 'path', 'rare', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":40}]}'::jsonb, 562, true),
+  ('path_herbalist_master', 'path', 'epic', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":60}]}'::jsonb, 563, true),
+  ('path_herbalist_grandmaster', 'path', 'epic', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":80}]}'::jsonb, 564, true),
+  ('path_herbalist_legendary', 'path', 'legendary', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":99}]}'::jsonb, 565, true),
+  ('skill_woodcutting_5', 'skill', 'common', '{"type":"skill_level","skill":"woodcutting","gte":5}'::jsonb, 1100, false),
+  ('skill_woodcutting_10', 'skill', 'common', '{"type":"skill_level","skill":"woodcutting","gte":10}'::jsonb, 1101, false),
+  ('skill_woodcutting_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"woodcutting","gte":20}'::jsonb, 1102, false),
+  ('skill_woodcutting_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"woodcutting","gte":30}'::jsonb, 1103, false),
+  ('skill_woodcutting_50', 'skill', 'rare', '{"type":"skill_level","skill":"woodcutting","gte":50}'::jsonb, 1104, false),
+  ('skill_woodcutting_75', 'skill', 'epic', '{"type":"skill_level","skill":"woodcutting","gte":75}'::jsonb, 1105, false),
+  ('skill_woodcutting_99', 'skill', 'legendary', '{"type":"skill_level","skill":"woodcutting","gte":99}'::jsonb, 1106, false),
+  ('skill_mining_5', 'skill', 'common', '{"type":"skill_level","skill":"mining","gte":5}'::jsonb, 1200, false),
+  ('skill_mining_10', 'skill', 'common', '{"type":"skill_level","skill":"mining","gte":10}'::jsonb, 1201, false),
+  ('skill_mining_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"mining","gte":20}'::jsonb, 1202, false),
+  ('skill_mining_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"mining","gte":30}'::jsonb, 1203, false),
+  ('skill_mining_50', 'skill', 'rare', '{"type":"skill_level","skill":"mining","gte":50}'::jsonb, 1204, false),
+  ('skill_mining_75', 'skill', 'epic', '{"type":"skill_level","skill":"mining","gte":75}'::jsonb, 1205, false),
+  ('skill_mining_99', 'skill', 'legendary', '{"type":"skill_level","skill":"mining","gte":99}'::jsonb, 1206, false),
+  ('skill_fishing_5', 'skill', 'common', '{"type":"skill_level","skill":"fishing","gte":5}'::jsonb, 1300, false),
+  ('skill_fishing_10', 'skill', 'common', '{"type":"skill_level","skill":"fishing","gte":10}'::jsonb, 1301, false),
+  ('skill_fishing_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"fishing","gte":20}'::jsonb, 1302, false),
+  ('skill_fishing_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"fishing","gte":30}'::jsonb, 1303, false),
+  ('skill_fishing_50', 'skill', 'rare', '{"type":"skill_level","skill":"fishing","gte":50}'::jsonb, 1304, false),
+  ('skill_fishing_75', 'skill', 'epic', '{"type":"skill_level","skill":"fishing","gte":75}'::jsonb, 1305, false),
+  ('skill_fishing_99', 'skill', 'legendary', '{"type":"skill_level","skill":"fishing","gte":99}'::jsonb, 1306, false),
+  ('skill_herbalism_5', 'skill', 'common', '{"type":"skill_level","skill":"herbalism","gte":5}'::jsonb, 1400, false),
+  ('skill_herbalism_10', 'skill', 'common', '{"type":"skill_level","skill":"herbalism","gte":10}'::jsonb, 1401, false),
+  ('skill_herbalism_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"herbalism","gte":20}'::jsonb, 1402, false),
+  ('skill_herbalism_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"herbalism","gte":30}'::jsonb, 1403, false),
+  ('skill_herbalism_50', 'skill', 'rare', '{"type":"skill_level","skill":"herbalism","gte":50}'::jsonb, 1404, false),
+  ('skill_herbalism_75', 'skill', 'epic', '{"type":"skill_level","skill":"herbalism","gte":75}'::jsonb, 1405, false),
+  ('skill_herbalism_99', 'skill', 'legendary', '{"type":"skill_level","skill":"herbalism","gte":99}'::jsonb, 1406, false),
+  ('skill_exploration_5', 'skill', 'common', '{"type":"skill_level","skill":"exploration","gte":5}'::jsonb, 1500, false),
+  ('skill_exploration_10', 'skill', 'common', '{"type":"skill_level","skill":"exploration","gte":10}'::jsonb, 1501, false),
+  ('skill_exploration_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"exploration","gte":20}'::jsonb, 1502, false),
+  ('skill_exploration_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"exploration","gte":30}'::jsonb, 1503, false),
+  ('skill_exploration_50', 'skill', 'rare', '{"type":"skill_level","skill":"exploration","gte":50}'::jsonb, 1504, false),
+  ('skill_exploration_75', 'skill', 'epic', '{"type":"skill_level","skill":"exploration","gte":75}'::jsonb, 1505, false),
+  ('skill_exploration_99', 'skill', 'legendary', '{"type":"skill_level","skill":"exploration","gte":99}'::jsonb, 1506, false),
+  ('skill_smithing_5', 'skill', 'common', '{"type":"skill_level","skill":"smithing","gte":5}'::jsonb, 1600, false),
+  ('skill_smithing_10', 'skill', 'common', '{"type":"skill_level","skill":"smithing","gte":10}'::jsonb, 1601, false),
+  ('skill_smithing_20', 'skill', 'uncommon', '{"type":"skill_level","skill":"smithing","gte":20}'::jsonb, 1602, false),
+  ('skill_smithing_30', 'skill', 'uncommon', '{"type":"skill_level","skill":"smithing","gte":30}'::jsonb, 1603, false),
+  ('skill_smithing_50', 'skill', 'rare', '{"type":"skill_level","skill":"smithing","gte":50}'::jsonb, 1604, false),
+  ('skill_smithing_75', 'skill', 'epic', '{"type":"skill_level","skill":"smithing","gte":75}'::jsonb, 1605, false),
+  ('skill_smithing_99', 'skill', 'legendary', '{"type":"skill_level","skill":"smithing","gte":99}'::jsonb, 1606, false),
+  ('total_level_25', 'total', 'common', '{"type":"total_level","gte":25}'::jsonb, 2000, false),
+  ('total_level_50', 'total', 'common', '{"type":"total_level","gte":50}'::jsonb, 2001, false),
+  ('total_level_100', 'total', 'uncommon', '{"type":"total_level","gte":100}'::jsonb, 2002, false),
+  ('total_level_150', 'total', 'uncommon', '{"type":"total_level","gte":150}'::jsonb, 2003, false),
+  ('total_level_200', 'total', 'rare', '{"type":"total_level","gte":200}'::jsonb, 2004, false),
+  ('total_level_250', 'total', 'epic', '{"type":"total_level","gte":250}'::jsonb, 2005, false),
+  ('total_level_300', 'total', 'legendary', '{"type":"total_level","gte":300}'::jsonb, 2006, false),
+  ('woodcutting_100', 'gathering', 'common', '{"type":"counter","key":"gathered_skill:woodcutting","gte":100}'::jsonb, 3000, false),
+  ('woodcutting_1000', 'gathering', 'uncommon', '{"type":"counter","key":"gathered_skill:woodcutting","gte":1000}'::jsonb, 3001, false),
+  ('woodcutting_10000', 'gathering', 'rare', '{"type":"counter","key":"gathered_skill:woodcutting","gte":10000}'::jsonb, 3002, false),
+  ('mining_100', 'gathering', 'common', '{"type":"counter","key":"gathered_skill:mining","gte":100}'::jsonb, 3010, false),
+  ('mining_1000', 'gathering', 'uncommon', '{"type":"counter","key":"gathered_skill:mining","gte":1000}'::jsonb, 3011, false),
+  ('mining_10000', 'gathering', 'rare', '{"type":"counter","key":"gathered_skill:mining","gte":10000}'::jsonb, 3012, false),
+  ('herbalism_100', 'gathering', 'common', '{"type":"counter","key":"gathered_skill:herbalism","gte":100}'::jsonb, 3020, false),
+  ('herbalism_1000', 'gathering', 'uncommon', '{"type":"counter","key":"gathered_skill:herbalism","gte":1000}'::jsonb, 3021, false),
+  ('herbalism_10000', 'gathering', 'rare', '{"type":"counter","key":"gathered_skill:herbalism","gte":10000}'::jsonb, 3022, false),
+  ('fish_100', 'gathering', 'common', '{"type":"counter","key":"gathered_category:fish","gte":100}'::jsonb, 3030, false),
+  ('fish_1000', 'gathering', 'uncommon', '{"type":"counter","key":"gathered_category:fish","gte":1000}'::jsonb, 3031, false),
+  ('fish_10000', 'gathering', 'rare', '{"type":"counter","key":"gathered_category:fish","gte":10000}'::jsonb, 3032, false),
+  ('discoveries_100', 'gathering', 'common', '{"type":"counter","key":"successes:exploration","gte":100}'::jsonb, 3040, false),
+  ('discoveries_1000', 'gathering', 'uncommon', '{"type":"counter","key":"successes:exploration","gte":1000}'::jsonb, 3041, false),
+  ('discoveries_10000', 'gathering', 'rare', '{"type":"counter","key":"successes:exploration","gte":10000}'::jsonb, 3042, false),
+  ('first_old_boot', 'discovery', 'common', '{"type":"counter","key":"gathered:old_boot","gte":1}'::jsonb, 4001, false),
+  ('old_boots_20', 'discovery', 'uncommon', '{"type":"counter","key":"gathered:old_boot","gte":20}'::jsonb, 4002, false),
+  ('golden_riverfish', 'discovery', 'epic', '{"type":"counter","key":"gathered:golden_riverfish","gte":1}'::jsonb, 4003, false),
+  ('moonpetal', 'discovery', 'rare', '{"type":"counter","key":"gathered:moonpetal","gte":1}'::jsonb, 4004, false),
+  ('first_curio', 'discovery', 'uncommon', '{"type":"counter","key":"gathered_category:curio","gte":1}'::jsonb, 4005, false),
+  ('curio_collector', 'discovery', 'epic', '{"all":[{"type":"counter","key":"gathered:carved_bird","gte":1},{"type":"counter","key":"gathered:rusted_brooch","gte":1},{"type":"counter","key":"gathered:ancient_arrowhead","gte":1},{"type":"counter","key":"gathered:cracked_signet","gte":1},{"type":"counter","key":"gathered:silver_locket","gte":1}]}'::jsonb, 4006, false),
+  ('map_fragments_25', 'discovery', 'uncommon', '{"type":"counter","key":"gathered:map_fragment","gte":25}'::jsonb, 4007, false),
+  ('first_heartwood', 'discovery', 'rare', '{"type":"counter","key":"gathered:heartwood","gte":1}'::jsonb, 4008, false),
+  ('first_garnet', 'discovery', 'rare', '{"type":"counter","key":"gathered:rough_garnet","gte":1}'::jsonb, 4009, false),
+  ('first_iron_bar', 'crafting', 'common', '{"type":"counter","key":"crafted:iron_bar","gte":1}'::jsonb, 5001, false),
+  ('first_tool', 'crafting', 'common', '{"type":"counter","key":"crafted_category:tool","gte":1}'::jsonb, 5002, false),
+  ('first_steel_tool', 'crafting', 'uncommon', '{"any":[{"type":"counter","key":"crafted:steel_axe","gte":1},{"type":"counter","key":"crafted:steel_pickaxe","gte":1},{"type":"counter","key":"crafted:steel_rod","gte":1},{"type":"counter","key":"crafted:steel_sickle","gte":1}]}'::jsonb, 5003, false),
+  ('iron_bars_100', 'crafting', 'uncommon', '{"type":"counter","key":"crafted:iron_bar","gte":100}'::jsonb, 5004, false),
+  ('steel_bars_100', 'crafting', 'rare', '{"type":"counter","key":"crafted:steel_bar","gte":100}'::jsonb, 5005, false),
+  ('first_fine_tool', 'crafting', 'rare', '{"any":[{"type":"counter","key":"crafted:fine_axe","gte":1},{"type":"counter","key":"crafted:fine_pickaxe","gte":1},{"type":"counter","key":"crafted:fine_rod","gte":1},{"type":"counter","key":"crafted:fine_sickle","gte":1}]}'::jsonb, 5006, false),
+  ('first_contract', 'contracts', 'common', '{"type":"counter","key":"contracts_fulfilled","gte":1}'::jsonb, 6001, false),
+  ('contracts_10', 'contracts', 'uncommon', '{"type":"counter","key":"contracts_fulfilled","gte":10}'::jsonb, 6002, false),
+  ('contracts_50', 'contracts', 'rare', '{"type":"counter","key":"contracts_fulfilled","gte":50}'::jsonb, 6003, false),
+  ('scarecrow', 'contracts', 'common', '{"type":"counter","key":"contracts:boot_for_the_scarecrow","gte":1}'::jsonb, 6004, false)
+on conflict (id) do update set category = excluded.category, rarity = excluded.rarity, conditions = excluded.conditions, sort_order = excluded.sort_order, retired = excluded.retired;
 
 insert into public.word_templates (id, tone, rarity, conditions, sort_order) values
   ('first_chore', 'humble', 'common', '{"type":"counter","key":"activities_total","gte":1}'::jsonb, 1),
@@ -3173,18 +4131,18 @@ insert into public.word_templates (id, tone, rarity, conditions, sort_order) val
   ('mostly_works', 'humble', 'common', '{"type":"achievement","id":"first_tool"}'::jsonb, 30),
   ('chores_done', 'humble', 'uncommon', '{"type":"achievement","id":"contracts_10"}'::jsonb, 31),
   ('struck_right', 'proud', 'rare', '{"type":"achievement","id":"first_fine_tool"}'::jsonb, 32),
-  ('anvil_patience', 'wise', 'uncommon', '{"type":"achievement","id":"path_blacksmith_apprentice"}'::jsonb, 40),
-  ('seam_story', 'humorous', 'uncommon', '{"type":"achievement","id":"path_miner_apprentice"}'::jsonb, 41),
-  ('trees_by_name', 'humorous', 'uncommon', '{"type":"achievement","id":"path_woodcutter_apprentice"}'::jsonb, 42),
-  ('river_decides', 'wise', 'uncommon', '{"type":"achievement","id":"path_fisherman_apprentice"}'::jsonb, 43),
-  ('other_side', 'proud', 'uncommon', '{"type":"achievement","id":"path_explorer_apprentice"}'::jsonb, 44),
-  ('which_leaf', 'wise', 'uncommon', '{"type":"achievement","id":"path_herbalist_apprentice"}'::jsonb, 45),
-  ('iron_and_time', 'proud', 'rare', '{"type":"achievement","id":"path_blacksmith_craftsman"}'::jsonb, 46),
-  ('ring_of_the_pick', 'proud', 'rare', '{"type":"achievement","id":"path_miner_craftsman"}'::jsonb, 47),
-  ('honest_axe', 'wise', 'rare', '{"type":"achievement","id":"path_woodcutter_craftsman"}'::jsonb, 48),
-  ('fish_and_stories', 'humorous', 'rare', '{"type":"achievement","id":"path_fisherman_craftsman"}'::jsonb, 49),
-  ('corrected_maps', 'proud', 'rare', '{"type":"achievement","id":"path_explorer_craftsman"}'::jsonb, 50),
-  ('meadow_and_an_hour', 'proud', 'rare', '{"type":"achievement","id":"path_herbalist_craftsman"}'::jsonb, 51)
+  ('anvil_patience', 'wise', 'uncommon', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":10}]}'::jsonb, 40),
+  ('seam_story', 'humorous', 'uncommon', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":10}]}'::jsonb, 41),
+  ('trees_by_name', 'humorous', 'uncommon', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":10}]}'::jsonb, 42),
+  ('river_decides', 'wise', 'uncommon', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":10}]}'::jsonb, 43),
+  ('other_side', 'proud', 'uncommon', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":10}]}'::jsonb, 44),
+  ('which_leaf', 'wise', 'uncommon', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":10}]}'::jsonb, 45),
+  ('iron_and_time', 'proud', 'rare', '{"all":[{"type":"path","path":"blacksmith"},{"type":"skill_level","skill":"smithing","gte":20}]}'::jsonb, 46),
+  ('ring_of_the_pick', 'proud', 'rare', '{"all":[{"type":"path","path":"miner"},{"type":"skill_level","skill":"mining","gte":20}]}'::jsonb, 47),
+  ('honest_axe', 'wise', 'rare', '{"all":[{"type":"path","path":"woodcutter"},{"type":"skill_level","skill":"woodcutting","gte":20}]}'::jsonb, 48),
+  ('fish_and_stories', 'humorous', 'rare', '{"all":[{"type":"path","path":"fisherman"},{"type":"skill_level","skill":"fishing","gte":20}]}'::jsonb, 49),
+  ('corrected_maps', 'proud', 'rare', '{"all":[{"type":"path","path":"explorer"},{"type":"skill_level","skill":"exploration","gte":20}]}'::jsonb, 50),
+  ('meadow_and_an_hour', 'proud', 'rare', '{"all":[{"type":"path","path":"herbalist"},{"type":"skill_level","skill":"herbalism","gte":20}]}'::jsonb, 51)
 on conflict (id) do update set tone = excluded.tone, rarity = excluded.rarity, conditions = excluded.conditions, sort_order = excluded.sort_order;
 
 insert into public.contract_templates (id, giver, item_id, qty, reward_coins, skill_id, min_level, weight) values
@@ -3216,10 +4174,12 @@ insert into public.game_config (key, value) values
   ('starting_coins', '25'::jsonb),
   ('starting_tools', '["worn_axe","worn_pickaxe","worn_rod","worn_sickle"]'::jsonb),
   ('portrait_options', '{"skin":6,"hair":7,"hairColor":7,"beard":5,"cloak":6}'::jsonb),
-  ('mastery', '{"primary":99,"secondary":60,"general":40,"free_change_seconds":604800}'::jsonb)
+  ('mastery', '{"primary":99,"secondary":60,"general":40,"free_change_seconds":604800}'::jsonb),
+  ('titles', '{"primary_only_above":60}'::jsonb),
+  ('world_persistent', 'false'::jsonb)
 on conflict (key) do update set value = excluded.value;
 
-insert into public.game_config (key, value) values ('content_version', '"1633bcc9638b"'::jsonb)
+insert into public.game_config (key, value) values ('content_version', '"a3ea365b3434"'::jsonb)
 on conflict (key) do update set value = excluded.value;
 
 commit;

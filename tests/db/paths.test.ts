@@ -177,21 +177,22 @@ describe('specialist work', () => {
     await expectLedgerBalanced(db, miner.charId);
   });
 
-  it('gives professional titles and their words only to the profession', async () => {
+  it('lets any skill earn titles up to its limit, but keeps profession words for the profession', async () => {
     const smith = await newPlayer(db, 'Bram', { primary: 'blacksmith', secondary: 'fisherman' });
     const miner = await newPlayer(db, 'Ysolde', { primary: 'miner', secondary: 'blacksmith' });
     for (const p of [smith, miner]) await setLevel(db, p.charId, 'smithing', 20);
 
     const a = (await gather(smith.uid, 'chop_birch', 900)).state;
-    expect(a.achievements.map((x: Json) => x.id)).toEqual(
-      expect.arrayContaining(['path_blacksmith_apprentice', 'path_blacksmith_craftsman', 'skill_smithing_20']),
-    );
+    expect(a.titles.map((x: Json) => x.id)).toEqual(expect.arrayContaining(['blacksmith_10', 'blacksmith_20']));
+    expect(a.character.title).toBe('blacksmith_20');
     expect(a.words.map((w: Json) => w.id)).toEqual(expect.arrayContaining(['anvil_patience', 'iron_and_time']));
+    // The first rank ladder is retired: never awarded again.
+    expect(a.achievements.map((x: Json) => x.id).filter((id: string) => id.startsWith('path_'))).toEqual([]);
 
     const b = (await gather(miner.uid, 'chop_birch', 900)).state;
-    const ids = b.achievements.map((x: Json) => x.id);
-    expect(ids).toContain('skill_smithing_20');
-    expect(ids.filter((id: string) => id.startsWith('path_blacksmith_'))).toEqual([]);
+    expect(b.titles.map((x: Json) => x.id)).toEqual(expect.arrayContaining(['blacksmith_10', 'blacksmith_20']));
+    expect(skillOf(b, 'smithing').title).toBe('blacksmith_20');
+    expect(b.character.title).toBe('miner_1');
     expect(b.words.map((w: Json) => w.id)).not.toContain('anvil_patience');
   });
 });

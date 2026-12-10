@@ -6,7 +6,7 @@
  * The seven base colours below are the chosen palette. Everything else is
  * derived from them; screens use `colors`, never hex values of their own.
  */
-import type { Rarity } from '@/content';
+import type { Rarity, TitleRarity } from '@/content';
 
 export const palette = {
   background: '#1C1B17',
@@ -50,6 +50,20 @@ export const rarityColors: Record<Rarity, string> = {
   legendary: '#E8BE62',
   mythical: '#E5896B',
   historical: '#D9CBA4',
+};
+
+/**
+ * Title rarity (Profession Title System, 10 December 2026): supplementary colours for titles,
+ * next to the Antique Gold palette, never instead of it. Shown with the rarity's name too.
+ */
+export const titleRarityColors: Record<TitleRarity, string> = {
+  common: '#AAA69B',
+  uncommon: '#8C9C7D',
+  rare: '#849CB5',
+  epic: '#AB91BB',
+  legendary: '#C7AB6E',
+  mythic: '#BB8070',
+  ascendant: '#E5DFD0',
 };
 
 export const fonts = {

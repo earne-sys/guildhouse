@@ -9,12 +9,12 @@ import { LinkRow, Loading, Quote } from '@/components/misc';
 import { Panel } from '@/components/Panel';
 import { Portrait } from '@/components/Portrait';
 import { Screen } from '@/components/Screen';
-import { SkillRow } from '@/components/SkillRow';
+import { SkillRow, TitleLine } from '@/components/SkillRow';
 import { T } from '@/components/T';
 import { CONTENT_VERSION } from '@/content';
 import { formatDate, formatNumber } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { pathName, professionTitle, regionName, wordsText } from '@/lib/text';
+import { pathName, regionName, wordsText } from '@/lib/text';
 import { useServerNow } from '@/state/clock';
 import { useGameState } from '@/state/game';
 import { colors, space } from '@/theme';
@@ -29,7 +29,6 @@ export default function CharacterScreen() {
 
   const c = state.character;
   const totalLevel = state.skills.reduce((sum, s) => sum + s.level, 0);
-  const professionLevel = state.skills.find((s) => s.role === 'primary')?.level ?? 1;
   const canChangePath = !!c.path_free_until && now < Date.parse(c.path_free_until);
 
   return (
@@ -39,12 +38,12 @@ export default function CharacterScreen() {
           <Portrait portrait={c.portrait} size={96} />
           <View style={styles.headerText}>
             <T v="title">{c.name}</T>
-            {c.primary_path ? (
-              <T v="subheading" style={{ color: colors.gold }}>
-                {professionTitle(c.primary_path, professionLevel)}
-              </T>
+            {/* The active profession rank: the primary profession's current title. */}
+            {c.title ? <TitleLine titleId={c.title} size="subheading" /> : null}
+            {c.primary_path && c.secondary_path ? (
+              <T v="caption">{t('profession.professionLine', { path: pathName(c.primary_path), secondary: pathName(c.secondary_path) })}</T>
             ) : null}
-            {c.secondary_path ? <T v="caption">{t('profession.specialisation', { path: pathName(c.secondary_path) })}</T> : null}
+            {c.titles_hidden ? <T v="caption">{t('titlesScreen.hiddenNote')}</T> : null}
             <T v="muted">{t('character.dayIn', { day: c.day, region: regionName(c.region_id) })}</T>
           </View>
         </View>
@@ -80,6 +79,12 @@ export default function CharacterScreen() {
             detail={t('profession.changeDetail', { date: formatDate(c.path_free_until!) })}
           />
         ) : null}
+        <LinkRow
+          href="/character/titles"
+          icon="medal-outline"
+          title={t('titlesScreen.title')}
+          detail={t('titlesScreen.detail', { count: state.titles.length })}
+        />
         <LinkRow href="/character/inventory" icon="bag-personal-outline" title={t('inventory.title')} detail={t('character.inventoryDetail')} />
         <LinkRow
           href="/character/words"

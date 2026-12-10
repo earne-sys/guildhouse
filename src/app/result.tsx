@@ -9,12 +9,12 @@ import { ItemLine, Quote } from '@/components/misc';
 import { Panel } from '@/components/Panel';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { getAchievement, getContract } from '@/content';
+import { getAchievement, getContract, getPath, getTitle } from '@/content';
 import { formatDuration, formatNumber } from '@/lib/format';
-import { achievementTitle, actionName, contractTitle, giverName, itemName, rarityName, skillName, wordsText } from '@/lib/text';
+import { achievementTitle, actionName, contractTitle, giverName, itemName, rarityName, skillName, titleName, titleRarityName, wordsText } from '@/lib/text';
 import { useGameState } from '@/state/game';
 import { useLastResult } from '@/state/last-result';
-import { colors, rarityColors, space } from '@/theme';
+import { colors, rarityColors, space, titleRarityColors } from '@/theme';
 
 function close() {
   if (router.canGoBack()) router.back();
@@ -107,9 +107,49 @@ function ActivityResult({ r }: { r: ClaimResult }) {
         </Panel>
       ) : null}
 
+      <NewTitles titles={r.titles} />
       <Unlocks achievements={r.achievements} words={r.words} />
       <Button title={t('common.continue')} onPress={close} />
     </>
+  );
+}
+
+/** The title-unlocked notification: every title this collection earned, in its rarity colour. */
+function NewTitles({ titles }: { titles: string[] }) {
+  const { t } = useTranslation();
+  if (!titles.length) return null;
+  return (
+    <Panel highlight label={t('titlesScreen.newTitles')}>
+      {titles.map((id) => {
+        const title = getTitle(id);
+        if (!title) return null;
+        const color = titleRarityColors[title.rarity];
+        const skill = title.pathId ? getPath(title.pathId)?.skillId : null;
+        return (
+          <View key={id} style={styles.achievement}>
+            <Icon name={title.category === 'historical' ? 'crown-outline' : 'medal-outline'} size={24} color={color} />
+            <View style={styles.flex}>
+              <T v="subheading" style={{ color }}>
+                {titleName(id)}
+              </T>
+              <T v="caption">
+                {[
+                  skill && title.minLevel ? `${skillName(skill)} ${title.minLevel}` : title.worldFirst ? t('titlesScreen.worldFirst') : null,
+                  t('titlesScreen.rarity', { rarity: titleRarityName(title.rarity) }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </T>
+            </View>
+          </View>
+        );
+      })}
+      <Link href="/character/titles">
+        <T v="caption" style={{ color: colors.gold }}>
+          {t('titlesScreen.title')} →
+        </T>
+      </Link>
+    </Panel>
   );
 }
 

@@ -17,4 +17,8 @@ export const CONFIG: GameConfig = {
   // specialisation 60, every other skill 40. A new path can be changed freely for 7 days
   // ("The Calling", first stage).
   mastery: { primary: 99, secondary: 60, general: 40, freeChangeSeconds: 7 * 24 * 3600 },
+  // Profession Title System (10 December 2026): only a primary profession earns titles above 60.
+  titles: { primaryOnlyAbove: 60 },
+  // The prototype's world can be wiped, so it awards no first-ever titles.
+  worldPersistent: false,
 };

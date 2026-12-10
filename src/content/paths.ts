@@ -27,8 +27,8 @@ export const PATHS: PathDef[] = [
 ];
 
 /**
- * Professional ranks of a primary profession. Only the primary profession gives a title, so only
- * a dedicated Blacksmith ever becomes a "Grandmaster Blacksmith".
+ * The first rank ladder (10 December 2026), replaced the same day by profession titles
+ * (titles.ts). It only names the retired achievements that some characters may hold.
  */
 export const RANKS: RankDef[] = [
   { id: 'novice', minLevel: 1 },

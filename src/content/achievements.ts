@@ -61,9 +61,9 @@ const skillMilestones: AchievementDef[] = SKILLS.flatMap((s) =>
 export const pathRankAchievementId = (path: PathId, rank: RankId) => `path_${path}_${rank}`;
 
 /**
- * Professional titles: "Apprentice Blacksmith" and up. Each needs the path as the character's
- * primary profession, not just the skill level, so a Miner with Smithing 20 is no Craftsman
- * Blacksmith.
+ * Retired: the first rank ladder ("Apprentice Blacksmith" and up, primary profession only), used
+ * for a few hours on 10 December 2026 before profession titles (titles.ts) replaced it. Kept so
+ * that anyone who earned one still sees it; never awarded again.
  */
 const pathRanks: AchievementDef[] = PATHS.filter((p) => p.skillId).flatMap((p) =>
   RANKS.filter((r) => r.minLevel > 1).map(
@@ -75,6 +75,7 @@ const pathRanks: AchievementDef[] = PATHS.filter((p) => p.skillId).flatMap((p) =
       title: { key: 'achievements.path_rank', params: { rank: r.id, path: p.id } },
       icon: p.icon,
       sortOrder: 500 + p.sortOrder * 10 + i,
+      retired: true,
     }),
   ),
 );

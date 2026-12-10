@@ -141,6 +141,14 @@ export function useChooseWords() {
   });
 }
 
+export function useSetTitlesHidden() {
+  const apply = useApplyState();
+  return useMutation<GameState, GameError, boolean>({
+    mutationFn: (hidden) => api.setTitlesHidden(hidden),
+    onSuccess: apply,
+  });
+}
+
 export function useChronicle() {
   const userId = useUserId();
   return useInfiniteQuery({

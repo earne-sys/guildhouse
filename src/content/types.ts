@@ -31,6 +31,34 @@ export type SkillRole = 'primary' | 'secondary' | 'general' | 'unassigned';
 
 export type RankId = 'novice' | 'apprentice' | 'craftsman' | 'expert' | 'master' | 'grandmaster' | 'legendary';
 
+/**
+ * Titles (Profession Title System, 10 December 2026). Profession titles come from active skill
+ * levels; historical titles from verified deeds; political titles from appointments (later).
+ * A title never grants authority, command or territory: those come from appointments.
+ */
+export type TitleCategory = 'profession' | 'historical' | 'political';
+
+export type TitleRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'ascendant';
+
+export interface TitleDef {
+  /** Stable id; the name is `titles.<id>` in src/i18n. */
+  id: string;
+  category: TitleCategory;
+  /** Profession titles: the profession (path) and the level from which the title applies. */
+  pathId: PathId | null;
+  minLevel: number | null;
+  rarity: TitleRarity;
+  /** The app version that introduces the title, e.g. '0.1'. */
+  introducedIn: string;
+  /** Only enabled titles can be earned. */
+  enabled: boolean;
+  /** Historical titles: what must have happened. */
+  conditions: Condition | null;
+  /** Only the first character in a (persistent) world can hold it. */
+  worldFirst: boolean;
+  sortOrder: number;
+}
+
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythical' | 'historical';
 
 export type ToolSlot = 'axe' | 'pickaxe' | 'rod' | 'sickle';
@@ -207,6 +235,8 @@ export interface AchievementDef {
   title: TextRef;
   icon: IconName;
   sortOrder: number;
+  /** No longer awarded; kept so that characters who earned it still see it. */
+  retired?: boolean;
 }
 
 export type WordsTone = 'humble' | 'proud' | 'humorous' | 'melancholic' | 'wise' | 'mysterious';
@@ -258,4 +288,11 @@ export interface GameConfig {
    * changed freely (the first stage of "The Calling").
    */
   mastery: { primary: number; secondary: number; general: number; freeChangeSeconds: number };
+  /** Profession titles above this level need the skill as the primary profession. */
+  titles: { primaryOnlyAbove: number };
+  /**
+   * A persistent world is never reset. Only such a world awards first-ever titles ("The First
+   * Forgemaster"); prototype and test worlds don't.
+   */
+  worldPersistent: boolean;
 }

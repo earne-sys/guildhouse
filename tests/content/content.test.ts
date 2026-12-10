@@ -10,16 +10,22 @@ import {
   getItem,
   getPath,
   getSkill,
+  getTitle,
   levelForXp,
+  nextTitleFor,
   playablePaths,
-  rankFor,
+  roleCanReachTitle,
   roleFor,
+  TITLE_MILESTONES,
+  titleRarityFor,
+  titlesForPath,
+  topTitleFor,
   XP_TABLE,
 } from '../../src/content';
 import en from '../../src/i18n/en.json';
 import glyphs from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/MaterialCommunityIcons.json';
 
-const { skills, paths, ranks, items, actions, contracts, achievements, words, config } = CONTENT;
+const { skills, paths, ranks, titles, items, actions, contracts, achievements, words, config } = CONTENT;
 
 function unique(ids: string[]) {
   return new Set(ids).size === ids.length;
@@ -77,6 +83,7 @@ describe('content integrity', () => {
     expect(unique(achievements.map((a) => a.id))).toBe(true);
     expect(unique(words.map((w) => w.id))).toBe(true);
     expect(unique(paths.map((p) => p.id))).toBe(true);
+    expect(unique(titles.map((t) => t.id))).toBe(true);
   });
 
   it('references only things that exist', () => {
@@ -192,14 +199,13 @@ describe('paths and mastery limits', () => {
     expect(capFor('unassigned', 'fishing')).toBe(99);
   });
 
-  it('names ranks from Novice to Legendary', () => {
-    expect(ranks[0]!.minLevel).toBe(1);
-    for (let i = 1; i < ranks.length; i++) expect(ranks[i]!.minLevel).toBeGreaterThan(ranks[i - 1]!.minLevel);
-    expect(rankFor(1).id).toBe('novice');
-    expect(rankFor(19).id).toBe('apprentice');
-    expect(rankFor(20).id).toBe('craftsman');
-    expect(rankFor(98).id).toBe('grandmaster');
-    expect(rankFor(99).id).toBe('legendary');
+  it('keeps the retired rank achievements displayable but never awarded', () => {
+    const retired = achievements.filter((a) => a.retired);
+    expect(retired.length).toBe(playablePaths().length * (ranks.length - 1));
+    for (const a of retired) expect(a.id.startsWith('path_'), a.id).toBe(true);
+    // Nothing still awarded depends on a retired achievement.
+    const live = JSON.stringify([...achievements.filter((a) => !a.retired).map((a) => a.conditions), ...words.map((w) => w.conditions)]);
+    for (const a of retired) expect(live.includes(`"${a.id}"`), a.id).toBe(false);
   });
 
   it('keeps specialist work reachable for its specialists, and basic work open to all', () => {
@@ -219,11 +225,9 @@ describe('paths and mastery limits', () => {
     for (const p of playablePaths()) expect(actions.some((a) => a.skillId === p.skillId && a.specialist), p.id).toBe(true);
   });
 
-  it('gives every playable path professional titles and words of its own', () => {
+  it('gives every playable path words that only its profession can say', () => {
     for (const p of playablePaths()) {
-      const titles = achievements.filter((a) => a.category === 'path' && a.id.startsWith(`path_${p.id}_`));
-      expect(titles.length, p.id).toBe(ranks.length - 1);
-      const own = words.filter((w) => JSON.stringify(w.conditions).includes(`"path_${p.id}_`));
+      const own = words.filter((w) => JSON.stringify(w.conditions).includes(`{"type":"path","path":"${p.id}"}`));
       expect(own.length, p.id).toBeGreaterThan(0);
     }
   });
@@ -234,6 +238,59 @@ describe('paths and mastery limits', () => {
     for (const a of achievements) {
       const c = a.conditions;
       if ('type' in c && c.type === 'total_level') expect(c.gte, a.id).toBeLessThanOrEqual(highest);
+    }
+  });
+});
+
+describe('titles', () => {
+  it('uses 15 rising milestones from 1 to 99', () => {
+    expect([...TITLE_MILESTONES]).toEqual([1, 10, 20, 30, 40, 50, 60, 65, 70, 75, 80, 85, 90, 95, 99]);
+  });
+
+  it('stores all ten professions, and enables only those that can be chosen', () => {
+    for (const p of paths) {
+      const ladder = titlesForPath(p.id);
+      expect(ladder.map((t) => t.minLevel), p.id).toEqual([...TITLE_MILESTONES]);
+      for (const t of ladder) {
+        expect(t.enabled, t.id).toBe(p.skillId !== null);
+        expect(t.introducedIn, t.id).toBe(p.opensIn ?? '0.1');
+      }
+    }
+    expect(titles.filter((t) => t.category === 'profession')).toHaveLength(150);
+  });
+
+  it('gives each title its rarity by level band', () => {
+    const expected: [number, string][] = [
+      [1, 'common'], [19, 'common'], [20, 'uncommon'], [39, 'uncommon'], [40, 'rare'], [59, 'rare'],
+      [60, 'epic'], [79, 'epic'], [80, 'legendary'], [89, 'legendary'], [90, 'mythic'], [98, 'mythic'], [99, 'ascendant'],
+    ];
+    for (const [level, rarity] of expected) expect(titleRarityFor(level), String(level)).toBe(rarity);
+    for (const t of titles) if (t.minLevel) expect(t.rarity, t.id).toBe(titleRarityFor(t.minLevel));
+  });
+
+  it('reaches titles by role the way the server does', () => {
+    // General skills stop at 40, specialisations at 60, and only a profession goes above 60.
+    expect(topTitleFor('woodcutter', 'woodcutting', 'general')?.id).toBe('woodcutter_40');
+    expect(topTitleFor('woodcutter', 'woodcutting', 'secondary')?.id).toBe('woodcutter_60');
+    expect(topTitleFor('woodcutter', 'woodcutting', 'primary')?.id).toBe('woodcutter_99');
+    expect(roleCanReachTitle('secondary', 'smithing', 65)).toBe(false);
+    expect(roleCanReachTitle('general', 'smithing', 50)).toBe(false);
+    expect(roleCanReachTitle('general', 'smithing', 40)).toBe(true);
+    expect(config.titles.primaryOnlyAbove).toBeLessThanOrEqual(config.mastery.secondary);
+    // A title holds until the next milestone.
+    expect(nextTitleFor('blacksmith', 9)?.id).toBe('blacksmith_10');
+    expect(nextTitleFor('blacksmith', 19)?.id).toBe('blacksmith_20');
+    expect(nextTitleFor('blacksmith', 99)).toBeUndefined();
+    expect(nextTitleFor('merchant', 1)).toBeUndefined(); // not open yet
+  });
+
+  it('defines historical titles with valid conditions', () => {
+    const forgemaster = getTitle('first_forgemaster');
+    expect(forgemaster?.category).toBe('historical');
+    expect(forgemaster?.worldFirst).toBe(true);
+    for (const t of titles.filter((x) => x.category === 'historical')) {
+      expect(t.conditions, t.id).not.toBeNull();
+      checkCondition(t.conditions!, t.id);
     }
   });
 });
@@ -278,6 +335,7 @@ describe('english text', () => {
     paths.forEach((p) => (need(`paths.${p.id}.name`), need(`paths.${p.id}.title`), need(`paths.${p.id}.focus`)));
     playablePaths().forEach((p) => (need(`paths.${p.id}.pitch`), need(`paths.${p.id}.perk`)));
     ranks.forEach((r) => need(`ranks.${r.id}`));
+    titles.forEach((t) => (need(`titles.${t.id}`), need(`titleRarity.${t.rarity}`)));
     items.forEach((i) => (need(`items.${i.id}.name`), need(`items.${i.id}.desc`), need(`itemCategories.${i.category}`)));
     actions.forEach((a) => (need(`actions.${a.id}.name`), need(`actions.${a.id}.place`)));
     achievements.forEach((a) => need(a.title.key));
