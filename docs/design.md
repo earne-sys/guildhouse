@@ -56,7 +56,12 @@ implementation detail: stop and ask.
    never lost.
 
 9. **Every profession matters** (ch. 4, 16). A master fisherman, smith or scholar must be as
-   useful to the guild, and as able to earn titles, as a commander.
+   useful to the guild, and as able to earn titles, as a commander. Every character follows a
+   path: one primary profession and one secondary specialisation, so each is valuable and none
+   can do everything. Basic work stays open to everyone; titles, the best work and some Earned
+   Words need the specialisation itself, not just the level.
+   *In code:* mastery limits, specialist checks and the `path` condition run on the server
+   (`*_paths_game_rules.sql`); the limits are content (`CONFIG.mastery`).
 
 10. **No one can own the world** (ch. 15, 19). Territory caps by guild level, rising upkeep, war
     exhaustion, alliance and deployment limits, protection for new guilds and new frontiers keep
