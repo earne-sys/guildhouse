@@ -3,7 +3,7 @@
  * app turns them into words in the player's language (GDD ch. 28).
  */
 import type { ChronicleEntry } from '@/api/schemas';
-import { getAchievement, type Rarity, type WordsTone } from '@/content';
+import { getAchievement, getPath, rankFor, type Rarity, type WordsTone } from '@/content';
 import i18n from '@/i18n';
 
 import { formatNumber } from './format';
@@ -23,12 +23,25 @@ export const rarityName = (rarity: Rarity) => t(`rarity.${rarity}`);
 export const giverName = (giver: string) => t(`givers.${giver}`, { defaultValue: giver });
 export const contractTitle = (id: string) => t(`contracts.${id}.title`, { defaultValue: id });
 export const contractText = (id: string) => t(`contracts.${id}.text`, { defaultValue: '' });
+export const pathName = (id: string) => t(`paths.${id}.name`, { defaultValue: id });
+export const pathTitle = (id: string) => t(`paths.${id}.title`, { defaultValue: id });
+export const pathFocus = (id: string) => t(`paths.${id}.focus`, { defaultValue: '' });
+export const pathPitch = (id: string) => t(`paths.${id}.pitch`, { defaultValue: '' });
+export const pathPerk = (id: string) => t(`paths.${id}.perk`, { defaultValue: '' });
+export const rankName = (id: string) => t(`ranks.${id}`, { defaultValue: id });
+
+/** "Apprentice Blacksmith": the rank of the primary profession, from its skill level. */
+export function professionTitle(pathId: string, level: number): string {
+  return t('profession.title', { rank: rankName(rankFor(level).id), path: pathName(pathId) });
+}
 
 export function achievementTitle(id: string): string {
   const def = getAchievement(id);
   if (!def) return id;
   const params: Record<string, unknown> = { ...def.title.params };
   if (typeof params.skill === 'string') params.skill = skillName(params.skill);
+  if (typeof params.rank === 'string') params.rank = rankName(params.rank);
+  if (typeof params.path === 'string') params.path = pathName(params.path);
   if (typeof params.count === 'number') params.count = formatNumber(params.count);
   return t(def.title.key, params);
 }
@@ -52,6 +65,12 @@ export function chronicleText(entry: ChronicleEntry): string {
       });
     case 'item.crafted':
       return t('chronicle.crafted', { item: itemName(s(f.item)) });
+    case 'path.chosen':
+    case 'path.changed':
+      return t(entry.type === 'path.chosen' ? 'chronicle.pathChosen' : 'chronicle.pathChanged', {
+        path: pathName(s(f.primary)),
+        secondary: pathName(s(f.secondary)),
+      });
     case 'contract.fulfilled':
       return t('chronicle.contract', {
         giver: giverName(s(f.giver)),
@@ -78,6 +97,9 @@ export const chronicleIcon = (entry: ChronicleEntry): string => {
       return 'anvil';
     case 'contract.fulfilled':
       return 'script-text-outline';
+    case 'path.chosen':
+    case 'path.changed':
+      return getPath(String(entry.facts.primary))?.icon ?? 'arrow-decision-outline';
     default:
       return 'circle-small';
   }

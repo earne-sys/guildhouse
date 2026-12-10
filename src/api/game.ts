@@ -38,8 +38,16 @@ const WithResult = <R extends z.ZodType>(result: R) => z.object({ result, state:
 export const api = {
   getState: () => call('get_state', {}, GameStateSchema),
 
-  createCharacter: (name: string, portrait: Portrait) =>
-    call('create_character', { p_name: name, p_portrait: portrait }, GameStateSchema),
+  createCharacter: (name: string, portrait: Portrait, primaryPath: string, secondaryPath: string) =>
+    call(
+      'create_character',
+      { p_name: name, p_portrait: portrait, p_primary_path: primaryPath, p_secondary_path: secondaryPath },
+      GameStateSchema,
+    ),
+
+  /** First choice for characters from before paths, or a free change in the first days. */
+  choosePath: (primaryPath: string, secondaryPath: string) =>
+    call('choose_path', { p_primary_path: primaryPath, p_secondary_path: secondaryPath }, GameStateSchema),
 
   /** Gathering: pass durationSeconds. Crafting: pass quantity. */
   startActivity: (actionId: string, opts: { durationSeconds?: number; quantity?: number }) =>

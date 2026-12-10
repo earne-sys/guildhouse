@@ -84,6 +84,9 @@ function ActivityResult({ r }: { r: ClaimResult }) {
         {r.kind === 'gather' ? (
           <T v="caption">{t('result.attempts', { successes: formatNumber(r.successes), attempts: formatNumber(r.attempts) })}</T>
         ) : null}
+        {r.xp_over_cap > 0 && r.cap !== null ? (
+          <T v="caption">{t('profession.overCap', { skill: skillName(r.skill), cap: r.cap, xp: formatNumber(r.xp_over_cap) })}</T>
+        ) : null}
       </Panel>
 
       {r.auto_equipped.length ? (

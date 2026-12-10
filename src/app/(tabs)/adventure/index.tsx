@@ -15,17 +15,19 @@ import { T } from '@/components/T';
 import {
   type ActionDef,
   actionsForSkill,
+  canDoSpecialist,
   CONTENT,
   CONTENT_VERSION,
   estimateGather,
   getContract,
   getItem,
   maxCraftable,
+  pathForSkill,
   type SkillId,
 } from '@/content';
 import { env } from '@/lib/env';
 import { formatNumber } from '@/lib/format';
-import { actionName, actionPlace, skillName } from '@/lib/text';
+import { actionName, actionPlace, pathName, skillName } from '@/lib/text';
 import { useFastForward, useGameState } from '@/state/game';
 import { colors, radius, space } from '@/theme';
 
@@ -85,7 +87,8 @@ export default function AdventureScreen() {
 
 function SkillSection({ skillId, state }: { skillId: SkillId; state: GameState }) {
   const { t } = useTranslation();
-  const level = state.skills.find((s) => s.id === skillId)?.level ?? 1;
+  const skill = state.skills.find((s) => s.id === skillId);
+  const level = skill?.level ?? 1;
   return (
     <Panel>
       <View style={styles.sectionHead}>
@@ -93,7 +96,11 @@ function SkillSection({ skillId, state }: { skillId: SkillId; state: GameState }
         <T v="heading" style={styles.flex}>
           {skillName(skillId)}
         </T>
-        <T v="subheading">{t('common.levelShort', { level })}</T>
+        <T v="subheading">
+          {skill && skill.role !== 'unassigned'
+            ? t('profession.levelCap', { level, cap: skill.cap })
+            : t('common.levelShort', { level })}
+        </T>
       </View>
       {actionsForSkill(skillId).map((a) => (
         <ActionRow key={a.id} action={a} level={level} state={state} />
@@ -104,14 +111,19 @@ function SkillSection({ skillId, state }: { skillId: SkillId; state: GameState }
 
 function ActionRow({ action, level, state }: { action: ActionDef; level: number; state: GameState }) {
   const { t } = useTranslation();
-  const locked = level < action.levelReq;
+  const role = state.skills.find((s) => s.id === action.skillId)?.role ?? 'general';
+  // Specialist work needs the specialisation, not merely the level (the server checks it too).
+  const specialistPath = action.specialist ? pathForSkill(action.skillId) : undefined;
+  const notSpecialist = !canDoSpecialist(action, role);
+  const tooLow = level < action.levelReq;
+  const locked = tooLow || notSpecialist;
 
   let right: ReactNode;
   if (locked) {
     right = (
       <View style={styles.lock}>
         <Icon name="lock-outline" size={16} color={colors.locked} />
-        <T v="caption">{t('common.levelShort', { level: action.levelReq })}</T>
+        {tooLow ? <T v="caption">{t('common.levelShort', { level: action.levelReq })}</T> : null}
       </View>
     );
   } else if (action.kind === 'gather') {
@@ -140,7 +152,15 @@ function ActionRow({ action, level, state }: { action: ActionDef; level: number;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint={locked ? t('common.requires', { skill: skillName(action.skillId), level: action.levelReq }) : undefined}
+      accessibilityHint={
+        notSpecialist && specialistPath
+          ? t(action.specialist === 'primary' ? 'profession.specialistPrimary' : 'profession.specialistAny', {
+              path: pathName(specialistPath.id),
+            })
+          : tooLow
+            ? t('common.requires', { skill: skillName(action.skillId), level: action.levelReq })
+            : undefined
+      }
       onPress={() => router.push(`/adventure/${action.id}`)}
       style={({ pressed }) => [styles.action, locked && styles.locked, pressed && styles.pressed]}
     >
@@ -151,6 +171,11 @@ function ActionRow({ action, level, state }: { action: ActionDef; level: number;
         <T v="caption" numberOfLines={1}>
           {actionPlace(action.id)}
         </T>
+        {specialistPath ? (
+          <T v="caption" style={{ color: notSpecialist ? colors.textMuted : colors.gold }}>
+            ✦ {t('profession.specialistShort', { path: pathName(specialistPath.id) })}
+          </T>
+        ) : null}
       </View>
       {right}
     </Pressable>

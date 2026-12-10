@@ -62,6 +62,30 @@ describe('security', () => {
     await expect(asPlayer(a.uid, `delete from public.events`)).rejects.toThrow(/permission denied/);
   });
 
+  it("keeps paths and dynasties private, and their history out of players' hands", async () => {
+    const a = await newPlayer(db, 'Hilde');
+    const b = await newPlayer(db, 'Garrick');
+    const paths = await asPlayer(a.uid, 'select character_id from public.character_paths');
+    expect(paths.rows).toEqual([{ character_id: a.charId }]);
+    const dynasties = await asPlayer(a.uid, 'select id from public.dynasties');
+    expect(dynasties.rows).toEqual([{ id: a.state.character.dynasty_id }]);
+    const content = await asPlayer(b.uid, 'select count(*)::int as n from public.paths');
+    expect((content.rows[0] as { n: number }).n).toBe(10);
+
+    await expect(asPlayer(a.uid, `update public.characters set primary_path = 'miner' where id = $1`, [a.charId])).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(
+      asPlayer(a.uid, `insert into public.character_paths (character_id, primary_path, secondary_path, reason, event_id)
+                       select $1, 'miner', 'blacksmith', 'calling', id from public.events limit 1`, [a.charId]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(asPlayer(a.uid, `update public.paths set playable = true`)).rejects.toThrow(/permission denied/);
+    await expect(asPlayer(a.uid, `select game_private.apply_mastery($1)`, [a.charId])).rejects.toThrow(/permission denied/);
+    await expect(rpc(db, null, 'choose_path', { p_primary_path: 'miner', p_secondary_path: 'blacksmith' })).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
   it('keeps the private helpers private', async () => {
     const a = await newPlayer(db, 'Edran');
     await expect(

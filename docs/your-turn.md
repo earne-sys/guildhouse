@@ -26,6 +26,11 @@ Do them in order: each one adds a little more.
    time (+15 min, +60 min, +480 min). Use them instead of waiting for real timers. They also age
    contract requests, which you need for Task 3.
 
+   **Paths (since 10 December):** every character now has a primary profession and a secondary
+   specialisation. A new character chooses them after the portrait and name. A character you made
+   before this change is sent to **Choose Your Path** the next time you open the app: pick one
+   and carry on (nothing is lost; you can change it freely for 7 days).
+
 2. **Read one reference screen first.** `src/app/(tabs)/character/chronicle.tsx` is short and uses
    every pattern you need: `useGameState()`, translated text, theme components, an empty state.
 
@@ -72,6 +77,8 @@ collects them and chooses one to show under their portrait.
 
 **Steps**
 1. Title area: how many lines are earned out of how many exist (`state.words.length` / `CONTENT.words.length`).
+   There are 31 lines; 12 of them belong to one profession each (only an Apprentice or Craftsman
+   Blacksmith can say the Blacksmith lines, and so on).
 2. One card per earned line, **newest first**: the line in a `<Quote>`, a tone `<Pill>`, the
    rarity in its colour *and* its name, and "Earned 8 December 2026" (`formatDate`).
 3. Mark the chosen line clearly (gold border via `<Panel highlight>`, plus a text label such as
@@ -89,7 +96,8 @@ collects them and chooses one to show under their portrait.
 **Stretch:** below the earned lines, show *locked* lines as "? ? ?" with only a hint of how to
 earn them. A line's `conditions` usually point at an achievement (`{ type: 'achievement', id }`),
 so the hint can be `achievementTitle(id)`; for counter conditions you can show progress from
-`state.counters` (for example `gathered:old_boot` 7 / 20).
+`state.counters` (for example `gathered:old_boot` 7 / 20). Profession lines point at a title
+achievement, so their hint already reads "Apprentice Blacksmith".
 
 ---
 
@@ -116,10 +124,11 @@ winter"). In App 0.2 these will be donated to guild projects.
 
 **Steps**
 1. Group stackable items by `getItem(id).category` in a sensible order (coins first, then timber,
-   stone, ore, fish, herbs, bars, maps, curios, oddities). Section title per group.
+   stone, ore, gems, fish, herbs, bars, maps, curios, oddities). Section title per group.
 2. Each item: icon, name, amount. Tapping shows its description and rarity (an expanding row is
    enough; a modal is fine too).
-3. A **Tools** section grouped by slot (axe, pickaxe, rod, sickle). For each tool: icon, name,
+3. A **Tools** section grouped by slot (axe, pickaxe, rod, sickle). Tiers go worn → iron → steel →
+   fine steel (only a Blacksmith can forge fine steel, but anyone can use it). For each tool: icon, name,
    "Equipped" label if `equipped`, how much faster it is (`1 - timeFactor`, as a percentage),
    and its provenance: "Starting tool" or "Forged by Thoren on 8 December 2026".
 4. An **Equip** button on tools that aren't equipped. Disable it (and say why) when the

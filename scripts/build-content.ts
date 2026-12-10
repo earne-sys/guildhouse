@@ -45,7 +45,7 @@ function replaceAll(table: string, cols: string[], rows: unknown[][]): string {
 }
 
 function buildBody(): string {
-  const { regions, skills, items, actions, contracts, achievements, words, config, xpTable } = CONTENT;
+  const { regions, skills, paths, items, actions, contracts, achievements, words, config, xpTable } = CONTENT;
   const parts: string[] = [];
 
   parts.push(upsert('regions', ['id', 'sort_order'], regions.map((r) => [r.id, r.sortOrder]), ['id']));
@@ -55,6 +55,15 @@ function buildBody(): string {
       'skills',
       ['id', 'kind', 'sort_order', 'max_level', 'tool_slot'],
       skills.map((s) => [s.id, s.kind, s.sortOrder, s.maxLevel, s.toolSlot]),
+      ['id'],
+    ),
+  );
+
+  parts.push(
+    upsert(
+      'paths',
+      ['id', 'skill_id', 'playable', 'sort_order'],
+      paths.map((p) => [p.id, p.skillId, p.skillId !== null, p.sortOrder]),
       ['id'],
     ),
   );
@@ -88,7 +97,7 @@ function buildBody(): string {
   parts.push(
     upsert(
       'actions',
-      ['id', 'skill_id', 'kind', 'region_id', 'level_req', 'seconds', 'xp', 'success_base', 'success_per_level', 'success_max', 'tool_slot', 'sort_order'],
+      ['id', 'skill_id', 'kind', 'region_id', 'level_req', 'seconds', 'xp', 'success_base', 'success_per_level', 'success_max', 'tool_slot', 'specialist', 'sort_order'],
       actions.map((a) => [
         a.id,
         a.skillId,
@@ -101,6 +110,7 @@ function buildBody(): string {
         a.kind === 'gather' ? a.success.perLevel : null,
         a.kind === 'gather' ? a.success.max : null,
         a.kind === 'gather' ? a.toolSlot : null,
+        a.specialist ?? null,
         a.sortOrder,
       ]),
       ['id'],
@@ -178,6 +188,15 @@ function buildBody(): string {
     ['starting_coins', config.startingCoins],
     ['starting_tools', config.startingTools],
     ['portrait_options', config.portraitOptions],
+    [
+      'mastery',
+      {
+        primary: config.mastery.primary,
+        secondary: config.mastery.secondary,
+        general: config.mastery.general,
+        free_change_seconds: config.mastery.freeChangeSeconds,
+      },
+    ],
   ];
   parts.push(
     `insert into public.game_config (key, value) values\n` +

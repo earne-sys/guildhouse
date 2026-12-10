@@ -6,8 +6,8 @@ A persistent medieval fantasy civilisation for iOS and Android: a social idle st
 everything a character does becomes verified history, and that history decides what the
 character can say, wear and claim. Design: **GDD 0.1** (8 December 2026).
 
-This repository is **App 0.1, the Prototype**: character creation, professions, resource
-gathering, smithing and inventory, built on the foundations the rest of the year needs.
+This repository is **App 0.1, the Prototype**: character creation, professions and paths,
+resource gathering, smithing and inventory, built on the foundations the rest of the year needs.
 
 <p>
   <img src="docs/images/adventure.png" width="190" alt="Adventure tab" />
@@ -21,8 +21,14 @@ gathering, smithing and inventory, built on the foundations the rest of the year
 - **Accounts and character creation.** Email sign-in, so a character survives reinstalls and
   phone changes. A layered portrait, a name, and a start in Eldenford, the Greenlands, as an
   ordinary traveller with 25 coins and worn tools.
-- **Six professions.** Woodcutting, Mining, Fishing, Herbalism, Exploration and Smithing, levels
-  1–99, 15 gathering activities and 10 smithing recipes.
+- **Six professions.** Woodcutting, Mining, Fishing, Herbalism, Exploration and Smithing:
+  20 gathering activities and 14 smithing recipes.
+- **Choose your path.** Every character picks a primary profession (Blacksmith, Miner,
+  Woodcutter, Fisherman, Explorer or Herbalist) and a secondary specialisation. All skills start
+  at 1; the profession goes to 99, the specialisation to 60, everything else to 40. Specialist
+  work, professional titles (Novice to Legendary) and some Earned Words need the path, not just
+  the level. Paths can be changed freely for 7 days; experience above a new limit is archived,
+  never lost. Warrior, Merchant, Scholar and Diplomat come in later versions.
 - **Timed activities on server time.** Choose 15 minutes to 10 hours; the activity runs on the
   server while the app is closed. Collect when it's done, or stop early and keep what's finished.
   Collecting is exactly-once: a double tap or a reconnect can never pay twice.
@@ -74,7 +80,7 @@ Later changes:
 | `npx expo start` | Start the app (Expo Go, browser, emulators) |
 | `npm run local` | Local backend on port 54321 (data kept in `.local-db/`; delete it to start over) |
 | `npm run content` | Regenerate `supabase/seed.sql`, `supabase/setup.sql` and the content version |
-| `npm test` | 41 tests: content integrity, game rules and security on a real Postgres |
+| `npm test` | 59 tests: content integrity, game rules, paths and security on a real Postgres |
 | `npm run typecheck` | TypeScript for the app and for the Node tools |
 | `npm run check` | All of the above; run it before every pull request |
 
@@ -123,14 +129,14 @@ src/i18n/         translations                     docs/                 guides 
 
 | Version | Milestone | Status |
 |---|---|---|
-| **App 0.1 · Prototype** | Character creation, professions, gathering, inventory | **in progress** |
+| **App 0.1 · Prototype** | Character creation, professions and paths, gathering, inventory | **in progress** |
 | App 0.2 · The Founding | Guild creation and settlement construction | |
 | App 0.3 · The Tavern | Earned Words, character interactions, social discovery | |
 | App 0.4 · The Fellowship | Diplomacy, tavern visits, alliances | |
 | App 0.5 · The Frontier | World map, territorial ownership, expansion | |
 | App 0.6 · The Age of Banners | Guild warfare, combat probability, strategic preparation | |
 | App 0.7 · The Fall | Homeland destruction, refugees, executions, permadeath | |
-| App 0.8 · The Legacy | Dynasties, succession, historical memories, restoration | |
+| App 0.8 · The Legacy | Dynasties, succession, historical memories, restoration (dynasties are already recorded) | |
 | App 0.9 · Beta | Balancing, testing, optimisation, monetisation | |
 | App 1.0 · The First Age | Official iOS and Android release | |
 

@@ -14,11 +14,15 @@ const TOOL_ICON: Record<ToolSlot, string> = {
   sickle: 'sickle',
 };
 
-/** Tool tiers: worn (starter) → iron → steel. Starsteel comes with the Iron Mountains. */
+/**
+ * Tool tiers: worn (starter) → iron → steel → fine steel. Fine steel is the first Blacksmith-only
+ * work (a primary Blacksmith at Smithing 30); Starsteel comes with the Iron Mountains.
+ */
 const TIERS = [
   { prefix: 'worn', tier: 0, timeFactor: 1.0, useLevel: 1, value: 0, rarity: 'common', color: '#A88B67' },
   { prefix: 'iron', tier: 1, timeFactor: 0.8, useLevel: 5, value: 20, rarity: 'common', color: '#B7C0C6' },
   { prefix: 'steel', tier: 2, timeFactor: 0.65, useLevel: 20, value: 60, rarity: 'uncommon', color: '#D7E3EA' },
+  { prefix: 'fine', tier: 3, timeFactor: 0.55, useLevel: 30, value: 150, rarity: 'rare', color: '#E6D9AE' },
 ] as const;
 
 const SLOTS: ToolSlot[] = ['axe', 'pickaxe', 'rod', 'sickle'];
@@ -43,10 +47,12 @@ export const ITEMS: ItemDef[] = [
   { id: 'birch_log', category: 'log', stackable: true, rarity: 'common', value: 1, icon: 'pine-tree', color: '#E8DCC0' },
   { id: 'ash_log', category: 'log', stackable: true, rarity: 'common', value: 2, icon: 'pine-tree', color: '#C4A57B' },
   { id: 'oak_log', category: 'log', stackable: true, rarity: 'common', value: 4, icon: 'tree', color: '#9A7550' },
+  { id: 'heartwood', category: 'log', stackable: true, rarity: 'rare', value: 40, icon: 'tree-outline', color: '#B07A4A' },
   // Mining
   { id: 'stone', category: 'stone', stackable: true, rarity: 'common', value: 1, icon: 'cube-outline', color: '#B3B2A8' },
   { id: 'iron_ore', category: 'ore', stackable: true, rarity: 'common', value: 2, icon: 'diamond-stone', color: '#C07C5E' },
   { id: 'coal', category: 'ore', stackable: true, rarity: 'common', value: 3, icon: 'hexagon-multiple-outline', color: '#8C8C8C' },
+  { id: 'rough_garnet', category: 'gem', stackable: true, rarity: 'rare', value: 70, icon: 'diamond-outline', color: '#C9606A' },
   // Fishing
   { id: 'perch', category: 'fish', stackable: true, rarity: 'common', value: 1, icon: 'fish', color: '#A9C77F' },
   { id: 'trout', category: 'fish', stackable: true, rarity: 'common', value: 3, icon: 'fish', color: '#D2A77E' },

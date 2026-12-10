@@ -13,4 +13,8 @@ export const CONFIG: GameConfig = {
   startingCoins: 25,
   startingTools: ['worn_axe', 'worn_pickaxe', 'worn_rod', 'worn_sickle'],
   portraitOptions: { skin: 6, hair: 7, hairColor: 7, beard: 5, cloak: 6 },
+  // Specialisation (Burak's design, 10 December 2026): primary profession 99, secondary
+  // specialisation 60, every other skill 40. A new path can be changed freely for 7 days
+  // ("The Calling", first stage).
+  mastery: { primary: 99, secondary: 60, general: 40, freeChangeSeconds: 7 * 24 * 3600 },
 };

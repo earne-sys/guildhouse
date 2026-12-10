@@ -62,9 +62,22 @@ function useInvalidateChronicle() {
 
 export function useCreateCharacter() {
   const apply = useApplyState();
-  return useMutation<GameState, GameError, { name: string; portrait: Portrait }>({
-    mutationFn: ({ name, portrait }) => api.createCharacter(name, portrait),
+  return useMutation<GameState, GameError, { name: string; portrait: Portrait; primaryPath: string; secondaryPath: string }>({
+    mutationFn: ({ name, portrait, primaryPath, secondaryPath }) => api.createCharacter(name, portrait, primaryPath, secondaryPath),
     onSuccess: apply,
+  });
+}
+
+/** Chooses the character's paths: the first choice, or a free change in the first days. */
+export function useChoosePath() {
+  const apply = useApplyState();
+  const invalidateChronicle = useInvalidateChronicle();
+  return useMutation<GameState, GameError, { primaryPath: string; secondaryPath: string }>({
+    mutationFn: ({ primaryPath, secondaryPath }) => api.choosePath(primaryPath, secondaryPath),
+    onSuccess: (state) => {
+      apply(state);
+      invalidateChronicle();
+    },
   });
 }
 

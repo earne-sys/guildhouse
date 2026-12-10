@@ -79,6 +79,120 @@
       "desc": "Smelt bars and forge the tools everyone else depends on."
     }
   },
+  "paths": {
+    "blacksmith": {
+      "name": "Blacksmith",
+      "title": "The Blacksmith",
+      "focus": "Weapons, armour, equipment and exceptional craftsmanship",
+      "pitch": "Forge exceptional weapons and armour that shape the fate of kingdoms.",
+      "perk": "Fine steel forging"
+    },
+    "miner": {
+      "name": "Miner",
+      "title": "The Miner",
+      "focus": "Minerals, gemstones, excavation and rare metals",
+      "pitch": "Follow the seams deeper than anyone dares, and bring up what the hills keep hidden.",
+      "perk": "The deep vein and its garnets"
+    },
+    "woodcutter": {
+      "name": "Woodcutter",
+      "title": "The Woodcutter",
+      "focus": "Timber production, rare woods and construction materials",
+      "pitch": "Every bridge, hall and wall begins with your axe. The old forest learns your name.",
+      "perk": "Old-growth timber and heartwood"
+    },
+    "fisherman": {
+      "name": "Fisherman",
+      "title": "The Fisherman",
+      "focus": "Fishing, food production and rare aquatic discoveries",
+      "pitch": "Feed the village and read the river like a book. Some of its secrets only rise at night.",
+      "perk": "The night waters"
+    },
+    "explorer": {
+      "name": "Explorer",
+      "title": "The Explorer",
+      "focus": "Expeditions, scouting, cartography and forgotten artefacts",
+      "pitch": "Go where the maps stop, and come back with pieces of an age everyone else forgot.",
+      "perk": "The old barrow and its relics"
+    },
+    "herbalist": {
+      "name": "Herbalist",
+      "title": "The Herbalist",
+      "focus": "Medicinal plants, alchemy, healing and potions",
+      "pitch": "Know every leaf that heals and every leaf that only pretends to. Healers will depend on you.",
+      "perk": "The moonlit glade"
+    },
+    "scholar": {
+      "name": "Scholar",
+      "title": "The Scholar",
+      "focus": "Research, ancient knowledge, languages and technological discoveries"
+    },
+    "merchant": {
+      "name": "Merchant",
+      "title": "The Merchant",
+      "focus": "Commerce, economic influence, logistics and trade agreements"
+    },
+    "diplomat": {
+      "name": "Diplomat",
+      "title": "The Diplomat",
+      "focus": "Negotiations, alliances, political influence and conflict resolution"
+    },
+    "warrior": {
+      "name": "Warrior",
+      "title": "The Warrior",
+      "focus": "Combat, military leadership, territorial defence and warfare"
+    }
+  },
+  "ranks": {
+    "novice": "Novice",
+    "apprentice": "Apprentice",
+    "craftsman": "Craftsman",
+    "expert": "Expert",
+    "master": "Master",
+    "grandmaster": "Grandmaster",
+    "legendary": "Legendary"
+  },
+  "profession": {
+    "title": "{{rank}} {{path}}",
+    "specialisation": "Specialisation: {{path}}",
+    "roles": {
+      "primary": "Profession",
+      "secondary": "Specialisation",
+      "general": "General"
+    },
+    "levelCap": "Lv {{level}} / {{cap}}",
+    "atLimit": "At your limit · {{xp}} XP",
+    "archived": "{{xp}} XP kept in your records",
+    "choose": "Choose your path",
+    "chooseDetail": "Every traveller now follows a path",
+    "change": "Change your path",
+    "changeDetail": "Free to change until {{date}}",
+    "specialistShort": "{{path}} work",
+    "specialistPrimary": "Only for those whose profession is {{path}}.",
+    "specialistAny": "Only for those whose profession or specialisation is {{path}}.",
+    "atLimitNote": "{{skill}} is at your limit ({{cap}}): you still find things, but gain no more experience.",
+    "overCap": "{{skill}} is at your limit ({{cap}}): {{xp}} XP was not gained. Only a profession or specialisation goes further."
+  },
+  "pathScreen": {
+    "title": "Choose Your Path",
+    "subtitle": "Every legacy begins with a choice.",
+    "primary": "Primary profession",
+    "primaryHint": "The craft you will master, all the way to level {{level}}.",
+    "secondary": "Secondary specialisation",
+    "secondaryHint": "A second craft, up to level {{level}}. Every other skill stops at level {{general}}.",
+    "maxLevel": "Maximum {{skill}} level: {{level}}",
+    "comingLater": "Comes in a later version",
+    "potential": "Your character's potential",
+    "max": "Max {{level}}",
+    "openToAll": "Every basic activity stays open to everyone. Your path decides how far you can go, and opens work that only it can do.",
+    "next": "Next: choose your path",
+    "back": "Back",
+    "firstIntro": "From now on, every traveller in Eldenford follows a path. Choose yours to carry on. Experience above your new limits is kept in your records, and comes back if a later choice raises them.",
+    "confirm": "Follow this path",
+    "changeIntro": "You can change your path freely until {{date}}. Experience above your new limits is kept in your records, and comes back if you change again.",
+    "change": "Change path",
+    "keep": "Keep my path"
+  },
   "regions": {
     "greenlands": {
       "name": "the Greenlands",
@@ -98,6 +212,10 @@
       "name": "Oak Logs",
       "desc": "Heavy, slow to cut and worth it. Bridges are made of this."
     },
+    "heartwood": {
+      "name": "Heartwood",
+      "desc": "The dark, dense core of a very old tree. Only old-growth timber has it."
+    },
     "stone": {
       "name": "Stone",
       "desc": "The Greenlands have plenty. The well needs more."
@@ -109,6 +227,10 @@
     "coal": {
       "name": "Coal",
       "desc": "Turns iron into steel and clean hands into black ones."
+    },
+    "rough_garnet": {
+      "name": "Rough Garnet",
+      "desc": "A deep red stone from the deep vein. Uncut, it already looks like it is keeping a secret."
     },
     "perch": {
       "name": "Perch",
@@ -229,6 +351,22 @@
     "steel_sickle": {
       "name": "Steel Sickle",
       "desc": "Sings when it cuts. The herbs don't."
+    },
+    "fine_axe": {
+      "name": "Fine Steel Axe",
+      "desc": "Balanced so well it seems to swing itself. Only a Blacksmith can forge one."
+    },
+    "fine_pickaxe": {
+      "name": "Fine Steel Pickaxe",
+      "desc": "Bites into rock that turns other picks aside. Only a Blacksmith can forge one."
+    },
+    "fine_rod": {
+      "name": "Fine Steel-hook Rod",
+      "desc": "Light enough to forget you are holding it, until something bites. Only a Blacksmith can forge one."
+    },
+    "fine_sickle": {
+      "name": "Fine Steel Sickle",
+      "desc": "Cuts so cleanly the plants hardly notice. Only a Blacksmith can forge one."
     }
   },
   "itemCategories": {
@@ -241,6 +379,7 @@
     "currency": "Coins",
     "map": "Maps",
     "curio": "Curios",
+    "gem": "Gems",
     "bar": "Bars",
     "tool": "Tools"
   },
@@ -272,6 +411,10 @@
       "name": "Fell oak",
       "place": "the old oaks of Eldenford"
     },
+    "chop_old_growth": {
+      "name": "Fell old-growth timber",
+      "place": "the deep old wood, where only woodcutters go"
+    },
     "mine_stone": {
       "name": "Quarry stone",
       "place": "the quarry at the village edge"
@@ -283,6 +426,10 @@
     "mine_coal": {
       "name": "Mine coal",
       "place": "the black pit"
+    },
+    "mine_deep_vein": {
+      "name": "Follow the deep vein",
+      "place": "the old shafts below the black pit"
     },
     "fish_perch": {
       "name": "Fish for perch",
@@ -296,6 +443,10 @@
       "name": "Fish for pike",
       "place": "the deep pools below the weir"
     },
+    "fish_night_waters": {
+      "name": "Fish the night waters",
+      "place": "the river by lantern light"
+    },
     "gather_yarrow": {
       "name": "Gather yarrow",
       "place": "the meadow edges"
@@ -308,6 +459,10 @@
       "name": "Gather silverleaf",
       "place": "the shaded edge of the old wood"
     },
+    "gather_moonlit_glade": {
+      "name": "Gather in the moonlit glade",
+      "place": "a glade that only herbalists can find"
+    },
     "explore_meadows": {
       "name": "Wander the meadows",
       "place": "the meadows around Eldenford"
@@ -319,6 +474,10 @@
     "explore_watchtower": {
       "name": "Search the ruined watchtower",
       "place": "a broken tower on the ridge"
+    },
+    "explore_barrow": {
+      "name": "Search the old barrow",
+      "place": "a grassy mound beyond the watchtower"
     },
     "smelt_iron_bar": {
       "name": "Smelt iron bars",
@@ -359,6 +518,22 @@
     "forge_steel_pickaxe": {
       "name": "Forge a steel pickaxe",
       "place": "Hilde's forge"
+    },
+    "forge_fine_rod": {
+      "name": "Forge a fine steel rod",
+      "place": "Hilde's forge"
+    },
+    "forge_fine_sickle": {
+      "name": "Forge a fine steel sickle",
+      "place": "Hilde's forge"
+    },
+    "forge_fine_axe": {
+      "name": "Forge a fine steel axe",
+      "place": "Hilde's forge"
+    },
+    "forge_fine_pickaxe": {
+      "name": "Forge a fine steel pickaxe",
+      "place": "Hilde's forge"
     }
   },
   "achievements": {
@@ -370,6 +545,11 @@
     "fish_caught": "Caught {{count}} fish",
     "discoveries": "Made {{count}} discoveries",
     "arrived": "Arrived in the Greenlands",
+    "chose_path": "Chose a Path",
+    "path_rank": "{{rank}} {{path}}",
+    "first_heartwood": "Heart of the Old Wood",
+    "first_garnet": "Embers in the Stone",
+    "first_fine_tool": "Fine Steel",
     "first_old_boot": "The River's Joke",
     "old_boots_20": "Cobbler's Apprentice",
     "golden_riverfish": "Caught a Golden Riverfish",
@@ -410,6 +590,21 @@
     "river_secrets": "Every river has its secrets. I've learned a few.",
     "golden_fish": "I caught a golden fish once. Nobody believes me.",
     "older_than_us": "I found something old today. It was here long before any of us.",
+    "too_good_for_fire": "Some wood is too good for the fire. I found a piece that seemed to know it.",
+    "red_stone": "The hills keep red stones deep down, like embers that never went out.",
+    "struck_right": "I've forged steel that rings true. You can hear it when it's struck right.",
+    "anvil_patience": "An anvil doesn't care how strong you are, only how often you come back.",
+    "seam_story": "Every seam tells a story. Most of them are about rocks.",
+    "trees_by_name": "I know the old trees by name now. They don't seem to know mine.",
+    "river_decides": "You don't catch a fish. The river decides to give you one.",
+    "other_side": "I've walked past the last milestone. There's more road on the other side.",
+    "which_leaf": "Every cure starts with knowing which leaf not to pick.",
+    "iron_and_time": "Give me iron and time, and I'll give you something worth keeping.",
+    "ring_of_the_pick": "I can tell good ore from the ring of the pick alone.",
+    "honest_axe": "A sharp axe and an honest swing. Everything else is just talk.",
+    "fish_and_stories": "These days I bring home more fish than stories. Well. Almost.",
+    "corrected_maps": "Half the maps in Eldenford have my corrections on them.",
+    "meadow_and_an_hour": "Give me a meadow and an hour, and I'll find you something that heals.",
     "mostly_works": "The first tool I ever forged still works. Mostly.",
     "chores_done": "Every village has a list of chores. I've done most of them."
   },
@@ -668,6 +863,8 @@
   },
   "chronicle": {
     "arrived": "Arrived in {{region}} as an ordinary traveller.",
+    "pathChosen": "Chose a path: {{path}}, with {{secondary}} as specialisation.",
+    "pathChanged": "Changed path: {{path}}, with {{secondary}} as specialisation.",
     "achievement": "Achievement: {{title}}",
     "words": "Earned the words “{{text}}”",
     "found": "Found {{qty}} × {{item}} at {{place}}.",
@@ -695,6 +892,13 @@
     "CONTRACT_CLOSED": "That request is already closed.",
     "TOO_SOON": "This request can't be set aside yet.",
     "WORDS_NOT_EARNED": "You haven't earned those words.",
+    "PATH_REQUIRED": "Choose your path first.",
+    "UNKNOWN_PATH": "That path doesn't exist.",
+    "PATH_NOT_OPEN": "That path opens in a later version.",
+    "SAME_PATHS": "Choose a specialisation that is different from your profession.",
+    "PATH_LOCKED": "Your path is set. Formal changes of profession come in a later version.",
+    "SPECIALIST_ONLY": "That work needs the right profession or specialisation.",
+    "OVER_CAP": "That skill is already at your limit.",
     "NETWORK": "Can't reach the server. Check your connection and try again.",
     "BAD_RESPONSE": "The server answered in an unexpected way. Is the app up to date?",
     "UNKNOWN": "Something went wrong. Please try again."
