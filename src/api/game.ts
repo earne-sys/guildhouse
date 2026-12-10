@@ -69,6 +69,9 @@ export const api = {
 
   chooseWords: (templateId: string | null) => call('choose_words', { p_template_id: templateId }, GameStateSchema),
 
+  /** Hides the character's titles from other players (or shows them again). */
+  setTitlesHidden: (hidden: boolean) => call('set_titles_hidden', { p_hidden: hidden }, GameStateSchema),
+
   getChronicle: (beforeSeq: number | null, limit = 40) =>
     call('get_chronicle', { p_before_seq: beforeSeq, p_limit: limit }, z.array(ChronicleEntrySchema)),
 

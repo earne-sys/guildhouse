@@ -5,6 +5,7 @@ import { CONTRACTS } from './contracts';
 import { ITEMS } from './items';
 import { PATHS, RANKS } from './paths';
 import { REGIONS, SKILLS } from './skills';
+import { TITLES } from './titles';
 import type {
   AchievementDef,
   ActionDef,
@@ -13,10 +14,10 @@ import type {
   ItemDef,
   PathDef,
   PathId,
-  RankDef,
   SkillDef,
   SkillId,
   SkillRole,
+  TitleDef,
   WordsDef,
   ContractDef,
 } from './types';
@@ -27,12 +28,14 @@ export * from './types';
 export { XP_TABLE, levelForXp, XP_CURVE } from './xp';
 export { CONTENT_VERSION } from './version';
 export { CONFIG } from './config';
+export { professionTitleId, TITLE_MILESTONES, TITLE_RARITY_BANDS, titleRarityFor } from './titles';
 
 export const CONTENT = {
   regions: REGIONS,
   skills: SKILLS,
   paths: PATHS,
   ranks: RANKS,
+  titles: TITLES,
   items: ITEMS,
   actions: ACTIONS,
   contracts: CONTRACTS,
@@ -53,6 +56,7 @@ const achievementsById = indexBy(ACHIEVEMENTS);
 const wordsById = indexBy(WORDS);
 const contractsById = indexBy(CONTRACTS);
 const pathsById = indexBy(PATHS);
+const titlesById = indexBy(TITLES);
 
 export const getItem = (id: string): ItemDef | undefined => itemsById.get(id);
 export const getAction = (id: string): ActionDef | undefined => actionsById.get(id);
@@ -61,6 +65,7 @@ export const getAchievement = (id: string): AchievementDef | undefined => achiev
 export const getWords = (id: string): WordsDef | undefined => wordsById.get(id);
 export const getContract = (id: string): ContractDef | undefined => contractsById.get(id);
 export const getPath = (id: string): PathDef | undefined => pathsById.get(id);
+export const getTitle = (id: string): TitleDef | undefined => titlesById.get(id);
 
 // ---------------------------------------------------------------------------
 // Paths and mastery limits. The server enforces these (game_private.skill_role,
@@ -89,9 +94,38 @@ export function capFor(role: SkillRole, skillId: string): number {
   return Math.min(cap, max);
 }
 
-/** The professional rank for a level of the primary profession. */
-export function rankFor(level: number): RankDef {
-  return [...RANKS].reverse().find((r) => level >= r.minLevel) ?? RANKS[0]!;
+// ---------------------------------------------------------------------------
+// Profession titles. The server decides and records them (game_private.title_allowed,
+// evaluate_titles); the app uses the same rules to show what comes next.
+// ---------------------------------------------------------------------------
+
+/** A profession's titles, lowest first. */
+export function titlesForPath(pathId: string): TitleDef[] {
+  return TITLES.filter((t) => t.category === 'profession' && t.pathId === pathId).sort((a, b) => a.minLevel! - b.minLevel!);
+}
+
+/** The least a skill must be to a character to reach a title at this level. */
+export function roleNeededForTitle(skillId: string, minLevel: number): 'general' | 'secondary' | 'primary' {
+  if (minLevel > CONFIG.titles.primaryOnlyAbove || minLevel > capFor('secondary', skillId)) return 'primary';
+  if (minLevel > capFor('general', skillId)) return 'secondary';
+  return 'general';
+}
+
+/** Whether a skill in this role can ever reach a title at this level. */
+export function roleCanReachTitle(role: SkillRole, skillId: string, minLevel: number): boolean {
+  if (role === 'unassigned') return minLevel <= CONFIG.titles.primaryOnlyAbove;
+  const rank = { general: 0, secondary: 1, primary: 2 } as const;
+  return rank[role] >= rank[roleNeededForTitle(skillId, minLevel)];
+}
+
+/** The title after this level in a profession, if there is one. */
+export function nextTitleFor(pathId: string, level: number): TitleDef | undefined {
+  return titlesForPath(pathId).find((t) => t.enabled && t.minLevel! > level);
+}
+
+/** The highest title a skill in this role can reach. */
+export function topTitleFor(pathId: string, skillId: string, role: SkillRole): TitleDef | undefined {
+  return [...titlesForPath(pathId)].reverse().find((t) => t.enabled && roleCanReachTitle(role, skillId, t.minLevel!));
 }
 
 /** Whether a character with this role in the action's skill may do it (see ActionBase.specialist). */

@@ -1,20 +1,31 @@
-import { pathRankAchievementId, skillAchievementId } from './achievements';
-import type { Condition, PathId, RankId, WordsDef, WordsTone } from './types';
+import { skillAchievementId } from './achievements';
+import { PATHS } from './paths';
+import type { Condition, PathId, WordsDef, WordsTone } from './types';
 
 const achievement = (id: string): Condition => ({ type: 'achievement', id });
 
 /**
- * Profession-exclusive words: only a character whose primary profession is the path, at that
- * rank, can say these. A Miner with Smithing 20 has earned the skill, not the title.
+ * Profession-exclusive words: only a character whose primary profession is the path, with its
+ * skill at this level, can say these. A Miner with Smithing 20 has the skill, not the calling.
  */
 const pathWords = (
   id: string,
   path: PathId,
-  rank: RankId,
+  level: number,
   tone: WordsTone,
   rarity: WordsDef['rarity'],
   sortOrder: number,
-): WordsDef => ({ id, tone, rarity, conditions: achievement(pathRankAchievementId(path, rank)), sortOrder });
+): WordsDef => {
+  const skill = PATHS.find((p) => p.id === path)?.skillId;
+  if (!skill) throw new Error(`pathWords: ${path} has no skill yet`);
+  return {
+    id,
+    tone,
+    rarity,
+    conditions: { all: [{ type: 'path', path }, { type: 'skill_level', skill, gte: level }] },
+    sortOrder,
+  };
+};
 
 /**
  * Earned Words (GDD ch. 10): lines a character may speak only because of what
@@ -51,18 +62,18 @@ export const WORDS: WordsDef[] = [
   { id: 'mostly_works', tone: 'humble', rarity: 'common', conditions: achievement('first_tool'), sortOrder: 30 },
   { id: 'chores_done', tone: 'humble', rarity: 'uncommon', conditions: achievement('contracts_10'), sortOrder: 31 },
   { id: 'struck_right', tone: 'proud', rarity: 'rare', conditions: achievement('first_fine_tool'), sortOrder: 32 },
-  // Apprentice: the first professional title
-  pathWords('anvil_patience', 'blacksmith', 'apprentice', 'wise', 'uncommon', 40),
-  pathWords('seam_story', 'miner', 'apprentice', 'humorous', 'uncommon', 41),
-  pathWords('trees_by_name', 'woodcutter', 'apprentice', 'humorous', 'uncommon', 42),
-  pathWords('river_decides', 'fisherman', 'apprentice', 'wise', 'uncommon', 43),
-  pathWords('other_side', 'explorer', 'apprentice', 'proud', 'uncommon', 44),
-  pathWords('which_leaf', 'herbalist', 'apprentice', 'wise', 'uncommon', 45),
-  // Craftsman
-  pathWords('iron_and_time', 'blacksmith', 'craftsman', 'proud', 'rare', 46),
-  pathWords('ring_of_the_pick', 'miner', 'craftsman', 'proud', 'rare', 47),
-  pathWords('honest_axe', 'woodcutter', 'craftsman', 'wise', 'rare', 48),
-  pathWords('fish_and_stories', 'fisherman', 'craftsman', 'humorous', 'rare', 49),
-  pathWords('corrected_maps', 'explorer', 'craftsman', 'proud', 'rare', 50),
-  pathWords('meadow_and_an_hour', 'herbalist', 'craftsman', 'proud', 'rare', 51),
+  // The profession at level 10
+  pathWords('anvil_patience', 'blacksmith', 10, 'wise', 'uncommon', 40),
+  pathWords('seam_story', 'miner', 10, 'humorous', 'uncommon', 41),
+  pathWords('trees_by_name', 'woodcutter', 10, 'humorous', 'uncommon', 42),
+  pathWords('river_decides', 'fisherman', 10, 'wise', 'uncommon', 43),
+  pathWords('other_side', 'explorer', 10, 'proud', 'uncommon', 44),
+  pathWords('which_leaf', 'herbalist', 10, 'wise', 'uncommon', 45),
+  // The profession at level 20
+  pathWords('iron_and_time', 'blacksmith', 20, 'proud', 'rare', 46),
+  pathWords('ring_of_the_pick', 'miner', 20, 'proud', 'rare', 47),
+  pathWords('honest_axe', 'woodcutter', 20, 'wise', 'rare', 48),
+  pathWords('fish_and_stories', 'fisherman', 20, 'humorous', 'rare', 49),
+  pathWords('corrected_maps', 'explorer', 20, 'proud', 'rare', 50),
+  pathWords('meadow_and_an_hour', 'herbalist', 20, 'proud', 'rare', 51),
 ];

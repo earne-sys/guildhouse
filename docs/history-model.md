@@ -17,7 +17,11 @@ changing it.
         │
         ├──► character_words                  Earned Words, with the event that unlocked them
         │
-        └──► character_paths                  every path choice, with its reason
+        ├──► character_paths                  every path choice, with its reason
+        │
+        ├──► character_titles                 every title ever earned (kept after a path change)
+        │
+        └──► world_firsts                     first-ever titles: one character per world
 
  chronicle = a read-only view over a character's events (get_chronicle)
 ```
@@ -25,7 +29,8 @@ changing it.
 ## Rules
 
 1. **Append-only.** `events`, `event_participants`, `character_achievements`, `character_words`,
-   `character_paths` and `ledger` reject every `UPDATE` (trigger `game_private.forbid_update`).
+   `character_paths`, `character_titles`, `world_firsts` and `ledger` reject every `UPDATE`
+   (trigger `game_private.forbid_update`).
    Rows go away only when the whole account is deleted.
 2. **Server-written.** Only the game-rule functions insert history, inside the same transaction as
    the change they describe. A client can never claim an event.
@@ -53,6 +58,11 @@ time), `region_id` and `facts`:
 | `words.earned` | `words`, `tone`, `rarity`, `evidence` | yes |
 | `path.chosen` | `primary`, `secondary`, `reason` (`creation` or `first_choice`), `from_primary`, `from_secondary` (null), `skills` (levels that changed) | yes |
 | `path.changed` | as `path.chosen`, with `reason` `free_change` (later `calling`), the previous paths in `from_*`, and `skills`: `[{ skill, level_from, level_to, xp, archived_xp }]` | yes |
+| `title.unlocked` | profession: `title`, `category`, `path`, `skill`, `milestone`, `level` (active level then), `role`, `rarity`, `evidence`; historical: `title`, `category`, `rarity`, `evidence`, and for a first-ever title `world_first`, `world` | yes |
+
+Starting titles (level 1) get no event of their own: their `character_titles` row points at the
+event that caused it (the character's arrival). Since the titles change, a collect result also
+lists `titles`; older results don't have it.
 
 Since the paths change (10 Dec 2026), `activity.completed` also records `xp_over_cap` (experience
 beyond the skill's limit, not gained) and `cap`; `xp` is what was actually gained. Older rows
@@ -113,4 +123,6 @@ precise facts (a counter, a level, a specific achievement) rather than vague sco
 | 0.6–0.7 Echoes of History | World events with many participants and roles; new leaf `{ "type": "event_role", "event_type": "battle.final_siege", "role": "defender" }`. Lines exist only for people who were there. |
 | 0.7–0.8 Death and legacy | `characters.life_status`, `died_at`, `predecessor_id`, `dynasty_id` and `generation` already exist. A deceased character's events stay; a successor continues the dynasty (generation + 1), chooses a path freely (`character_paths.reason = 'succession'`) and gets third-person lines through the predecessor ("My father stood at the gates…"), never first-person ones. |
 | Later · The Calling | A formal change of profession is a new `character_paths` row (`reason = 'calling'`) and a `path.changed` event; `game_private.apply_mastery` already archives experience above the new limits and restores it if they rise. |
+| 0.2–0.8 Historical titles | A title with `category = 'historical'` and a condition (the language above); events from founding, discovery, war and restoration feed new condition leaves. First-ever ones set `world_first` and are claimed through `world_firsts`. |
+| Later · Political titles | `category = 'political'`, granted by an appointment record (office, who appointed, from and to), never by a level; the appointment, not the title, carries any authority. |
 | 0.8 Guild Chronicle and Gazette | Public events of a guild or the world are rendered from the same facts with authored templates. |

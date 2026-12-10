@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { capFor, CONFIG, CONTENT, type PathDef, type PathId, playablePaths, roleFor } from '@/content';
-import { pathFocus, pathName, pathPerk, pathPitch, pathTitle, skillName } from '@/lib/text';
+import { capFor, CONFIG, CONTENT, type PathDef, type PathId, pathForSkill, playablePaths, roleFor, topTitleFor } from '@/content';
+import { pathFocus, pathName, pathPerk, pathPitch, pathTitle, skillName, titleName } from '@/lib/text';
 import { colors, radius, space } from '@/theme';
 
 import { Icon, SkillIcon } from './icons';
@@ -73,6 +73,7 @@ export function PathPicker({ value, onChange }: { value: PathChoice; onChange: (
                   key={p.id}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
+                  aria-checked={selected}
                   accessibilityLabel={pathName(p.id)}
                   onPress={() => onChange({ primary: value.primary, secondary: p.id })}
                   style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
@@ -102,16 +103,17 @@ export function PathPicker({ value, onChange }: { value: PathChoice; onChange: (
           const role = value.primary ? roleFor(s.id, value.primary, value.secondary) : 'general';
           const cap = capFor(role, s.id);
           const roleText = role === 'primary' || role === 'secondary' ? t(`profession.roles.${role}`) : null;
+          const skillPath = pathForSkill(s.id);
+          const top = skillPath ? topTitleFor(skillPath.id, s.id, role) : undefined;
           return (
             <View key={s.id} style={styles.potentialRow} accessible accessibilityLabel={`${skillName(s.id)}: ${t('pathScreen.max', { level: cap })}`}>
               <SkillIcon skillId={s.id} size={28} />
               <View style={styles.flex}>
                 <T v="body">{skillName(s.id)}</T>
-                {roleText ? (
-                  <T v="caption" style={{ color: colors.gold }}>
-                    {roleText}
-                  </T>
-                ) : null}
+                <T v="caption">
+                  {roleText ? <T v="caption" style={{ color: colors.gold }}>{roleText} · </T> : null}
+                  {top ? t('pathScreen.upTo', { title: titleName(top.id) }) : null}
+                </T>
               </View>
               <T v="subheading" style={{ color: cap === primaryCap ? colors.goldBright : cap === secondaryCap ? colors.text : colors.textMuted }}>
                 {t('pathScreen.max', { level: cap })}
@@ -133,6 +135,7 @@ function PathCard({ path, selected, onPress }: { path: PathDef; selected: boolea
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled: !playable }}
+      aria-checked={selected}
       accessibilityLabel={`${name}. ${playable ? pathFocus(path.id) : t('pathScreen.opensIn', { version: path.opensIn })}`}
       disabled={!playable}
       onPress={onPress}

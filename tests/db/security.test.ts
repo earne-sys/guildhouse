@@ -86,6 +86,27 @@ describe('security', () => {
     );
   });
 
+  it('keeps titles private and out of players\' hands', async () => {
+    const a = await newPlayer(db, 'Ysolde');
+    const b = await newPlayer(db, 'Maren');
+    const own = await asPlayer(a.uid, 'select distinct character_id from public.character_titles');
+    expect(own.rows).toEqual([{ character_id: a.charId }]);
+    const content = await asPlayer(b.uid, 'select count(*)::int as n from public.titles');
+    expect((content.rows[0] as { n: number }).n).toBe(151);
+
+    await expect(
+      asPlayer(a.uid, `insert into public.character_titles (character_id, title_id, event_id)
+                       select $1, 'blacksmith_99', id from public.events limit 1`, [a.charId]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(asPlayer(a.uid, `update public.titles set enabled = true`)).rejects.toThrow(/permission denied/);
+    await expect(asPlayer(a.uid, `update public.characters set titles_hidden = true`)).rejects.toThrow(/permission denied/);
+    await expect(
+      asPlayer(a.uid, `insert into public.world_firsts (world_id, title_id, character_id, event_id)
+                       select 'eldervale-1', 'first_forgemaster', $1, id from public.events limit 1`, [a.charId]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(asPlayer(a.uid, `select game_private.evaluate_titles($1, null)`, [a.charId])).rejects.toThrow(/permission denied/);
+  });
+
   it('keeps the private helpers private', async () => {
     const a = await newPlayer(db, 'Edran');
     await expect(

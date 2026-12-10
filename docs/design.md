@@ -61,7 +61,9 @@ implementation detail: stop and ask.
    can do everything. Basic work stays open to everyone; titles, the best work and some Earned
    Words need the specialisation itself, not just the level.
    *In code:* mastery limits, specialist checks and the `path` condition run on the server
-   (`*_paths_game_rules.sql`); the limits are content (`CONFIG.mastery`).
+   (`*_paths_game_rules.sql`); the limits are content (`CONFIG.mastery`). Profession titles show
+   what a character has mastered and follow the same limits; a title is a name, never a
+   permission (authority comes from appointments). `*_titles_game_rules.sql` decides them.
 
 10. **No one can own the world** (ch. 15, 19). Territory caps by guild level, rising upkeep, war
     exhaustion, alliance and deployment limits, protection for new guilds and new frontiers keep

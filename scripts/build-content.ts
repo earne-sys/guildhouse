@@ -45,7 +45,7 @@ function replaceAll(table: string, cols: string[], rows: unknown[][]): string {
 }
 
 function buildBody(): string {
-  const { regions, skills, paths, items, actions, contracts, achievements, words, config, xpTable } = CONTENT;
+  const { regions, skills, paths, titles, items, actions, contracts, achievements, words, config, xpTable } = CONTENT;
   const parts: string[] = [];
 
   parts.push(upsert('regions', ['id', 'sort_order'], regions.map((r) => [r.id, r.sortOrder]), ['id']));
@@ -64,6 +64,27 @@ function buildBody(): string {
       'paths',
       ['id', 'skill_id', 'playable', 'sort_order'],
       paths.map((p) => [p.id, p.skillId, p.skillId !== null, p.sortOrder]),
+      ['id'],
+    ),
+  );
+
+  parts.push(
+    upsert(
+      'titles',
+      ['id', 'category', 'path_id', 'min_level', 'name_key', 'rarity', 'introduced_in', 'enabled', 'world_first', 'conditions', 'sort_order'],
+      titles.map((t) => [
+        t.id,
+        t.category,
+        t.pathId,
+        t.minLevel,
+        `titles.${t.id}`,
+        t.rarity,
+        t.introducedIn,
+        t.enabled,
+        t.worldFirst,
+        t.conditions,
+        t.sortOrder,
+      ]),
       ['id'],
     ),
   );
@@ -154,8 +175,8 @@ function buildBody(): string {
   parts.push(
     upsert(
       'achievements',
-      ['id', 'category', 'rarity', 'conditions', 'sort_order'],
-      achievements.map((a) => [a.id, a.category, a.rarity, a.conditions, a.sortOrder]),
+      ['id', 'category', 'rarity', 'conditions', 'sort_order', 'retired'],
+      achievements.map((a) => [a.id, a.category, a.rarity, a.conditions, a.sortOrder, a.retired ?? false]),
       ['id'],
     ),
   );
@@ -197,6 +218,8 @@ function buildBody(): string {
         free_change_seconds: config.mastery.freeChangeSeconds,
       },
     ],
+    ['titles', { primary_only_above: config.titles.primaryOnlyAbove }],
+    ['world_persistent', config.worldPersistent],
   ];
   parts.push(
     `insert into public.game_config (key, value) values\n` +

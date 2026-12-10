@@ -3,7 +3,7 @@
  * app turns them into words in the player's language (GDD ch. 28).
  */
 import type { ChronicleEntry } from '@/api/schemas';
-import { getAchievement, getPath, rankFor, type Rarity, type WordsTone } from '@/content';
+import { getAchievement, getPath, getTitle, type Rarity, type TitleRarity, type WordsTone } from '@/content';
 import i18n from '@/i18n';
 
 import { formatNumber } from './format';
@@ -29,11 +29,8 @@ export const pathFocus = (id: string) => t(`paths.${id}.focus`, { defaultValue: 
 export const pathPitch = (id: string) => t(`paths.${id}.pitch`, { defaultValue: '' });
 export const pathPerk = (id: string) => t(`paths.${id}.perk`, { defaultValue: '' });
 export const rankName = (id: string) => t(`ranks.${id}`, { defaultValue: id });
-
-/** "Apprentice Blacksmith": the rank of the primary profession, from its skill level. */
-export function professionTitle(pathId: string, level: number): string {
-  return t('profession.title', { rank: rankName(rankFor(level).id), path: pathName(pathId) });
-}
+export const titleName = (id: string) => t(`titles.${id}`, { defaultValue: id });
+export const titleRarityName = (rarity: TitleRarity) => t(`titleRarity.${rarity}`);
 
 export function achievementTitle(id: string): string {
   const def = getAchievement(id);
@@ -65,6 +62,10 @@ export function chronicleText(entry: ChronicleEntry): string {
       });
     case 'item.crafted':
       return t('chronicle.crafted', { item: itemName(s(f.item)) });
+    case 'title.unlocked':
+      return f.category === 'historical'
+        ? t('chronicle.historicalTitle', { title: titleName(s(f.title)) })
+        : t('chronicle.titleUnlocked', { title: titleName(s(f.title)), skill: skillName(s(f.skill)), level: s(f.milestone) });
     case 'path.chosen':
     case 'path.changed':
       return t(entry.type === 'path.chosen' ? 'chronicle.pathChosen' : 'chronicle.pathChanged', {
@@ -100,6 +101,8 @@ export const chronicleIcon = (entry: ChronicleEntry): string => {
     case 'path.chosen':
     case 'path.changed':
       return getPath(String(entry.facts.primary))?.icon ?? 'arrow-decision-outline';
+    case 'title.unlocked':
+      return getTitle(String(entry.facts.title))?.category === 'historical' ? 'crown-outline' : 'medal-outline';
     default:
       return 'circle-small';
   }

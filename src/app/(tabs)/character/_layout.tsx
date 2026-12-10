@@ -11,6 +11,7 @@ export default function CharacterLayout() {
       <Stack.Screen name="inventory" options={{ title: t('inventory.title') }} />
       <Stack.Screen name="words" options={{ title: t('wordsScreen.title') }} />
       <Stack.Screen name="chronicle" options={{ title: t('chronicleScreen.title') }} />
+      <Stack.Screen name="titles" options={{ title: t('titlesScreen.title') }} />
     </Stack>
   );
 }
