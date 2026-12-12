@@ -941,7 +941,7 @@
   "wordsScreen": {
     "title": "Earned Words",
     "count": "{{earned}} of {{total}} lines earned",
-    "intro": "Every line here was inlocked by something you really did. Tap one to show it under your portrait, and tap it again to stop.",
+    "intro": "Every line here was unlocked by something you really did. Tap one to show it under your portrait, and tap it again to stop.",
     "empty": "No words yet. Finish any activity on the Adventure tab to earn your first line.",
     "earnedOn": "Earned on {{date}}",
     "shown": "Shown on your character"
