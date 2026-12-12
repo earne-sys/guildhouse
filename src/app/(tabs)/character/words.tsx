@@ -1,47 +1,81 @@
-/**
- * EARNED WORDS: Burak's screen (docs/your-turn.md, Task 1).
- *
- * This stub works, but it's plain on purpose. Everything you need is ready:
- *   - state.words                 the lines this character has earned: [{ id, earned_at }]
- *   - state.character.chosen_words the line they currently show (or null)
- *   - useChooseWords()            mutate(id) to show a line, mutate(null) to stop
- *   - wordsText(id), getWords(id) the text, tone and rarity of a line
- */
 import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { Loading, YourTurn } from '@/components/misc';
+import { ErrorText, Loading, Pill, Quote } from '@/components/misc';
+import { Panel } from '@/components/Panel';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { wordsText } from '@/lib/text';
+import { CONTENT, getWords } from '@/content';
+import { formatDate } from '@/lib/format';
+import { rarityName, toneName, wordsText } from '@/lib/text';
 import { useChooseWords, useGameState } from '@/state/game';
+import { rarityColors, space } from '@/theme';
 
 export default function WordsScreen() {
   const { t } = useTranslation();
   const { data: state } = useGameState();
   const choose = useChooseWords();
+  if(!state?.character) return <Loading />;
 
-  if (!state?.character) return <Loading />;
+  const earned = [...state.words].reverse();
+  const chosen = state.character.chosen_words;
+
 
   return (
     <Screen edges={[]}>
-      <YourTurn task="Task 1 · Earned Words" />
-      {state.words.length === 0 ? <T v="muted">{t('character.noWordsYet')}</T> : null}
-      {state.words.map((w) => (
-        <T key={w.id} v="body">
-          “{wordsText(w.id)}”
-          {state.character?.chosen_words === w.id ? '  ✓' : ''}
-        </T>
-      ))}
-      {state.words[0] ? (
-        <Button
-          small
-          variant="secondary"
-          title="Speak the first line (stub)"
-          onPress={() => choose.mutate(state.words[0]!.id)}
-          loading={choose.isPending}
-        />
-      ) : null}
+      <T v="subheading">
+        {t('wordsScreen.count', {earned: state.words.length, total: CONTENT.words.length })}
+      </T>
+      <T v="muted">{t('wordsScreen.intro')}</T>
+      <ErrorText error={choose.error} />
+
+        {earned.length === 0 ? (
+          <Panel>
+            <T v="body">{t('wordsScreen.empty')}</T>
+          </Panel>
+        ) : null}
+      
+
+
+      {earned.map((entry) => {
+        const line = getWords(entry.id);
+        if (!line) return null;
+        const isChosen = entry.id === chosen;
+        return(
+          <Pressable
+          key={entry.id}
+          onPress={() => choose.mutate(isChosen ? null : entry.id)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isChosen}}
+          >
+
+          <Panel highlight={isChosen}>
+            <Quote>{wordsText(entry.id)}</Quote>
+            <View style={styles.row}>
+              <Pill text={toneName(line.tone)} />
+              <T v="caption" style={{ color:
+              rarityColors[line.rarity] }}>
+                {rarityName(line.rarity)}
+              </T>
+            </View>
+            <T v="caption">{t('wordsScreen.earnedOn', { date:
+            formatDate(entry.earned_at) })}</T>
+            {isChosen ? <T v="label">{t('wordsScreen.shown')}</T> : null}
+          </Panel>
+          </Pressable>
+        );
+        
+})}
     </Screen>
   );
 }
+
+ const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap:
+    space(2) },
+  });
+
+
+  
+
+ 
